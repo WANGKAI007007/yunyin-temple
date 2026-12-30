@@ -1,0 +1,7 @@
+{
+  "defaultLocale": "zh-Hans",
+  "showSimulatedCheckout": true,
+  "initialOfferings": ["incense", "oil", "flower"],
+  "demoAmounts": { "incense": 3, "oil": 6, "flower": 9 },
+  "bowCount": 3
+}
