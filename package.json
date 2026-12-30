@@ -1,0 +1,16 @@
+{
+  "name": "yunyin-temple",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A multilingual 3D Buddhist temple with a browser-local ritual demo.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node --test",
+    "locale": "node scripts/new-locale.mjs",
+    "panoramas": "node scripts/regenerate.mjs",
+    "package": "node scripts/package.mjs"
+  }
+}

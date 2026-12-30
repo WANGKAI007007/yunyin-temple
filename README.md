@@ -1,2 +1,56 @@
-# yunyin-temple
-云隐寺 · An open-source 3D Buddhist temple for mobile and desktop, with five languages, a free guided ritual, and simulated checkout.
+# 云隐寺 · Yunyin Temple
+
+[English](README.en.md)　·　[第一次参与](CONTRIBUTING.md)　·　[可认领的任务](docs/START_HERE.md)　·　[维护与发布](docs/MAINTAINERS.md)
+
+![云桥通向大雄宝殿，两岸樱树与莲池相映](docs/bridge.jpg)
+
+在浏览器里穿过云桥，听一声钟鸣，走到佛前。可以点一对莲灯、供一束花，也可以直接默许一个心愿。
+
+云隐寺是面向手机和电脑的虚拟寺院。当前版本以汉式寺院为场景，提供一种可选的礼佛体验。不同地区和传统的做法可以分别记录、讨论和校阅。项目未与任何实体寺院建立代收款或代办关系。
+
+**免费路径始终可用。** 模拟付款仅展示界面和本地演示凭据。程序不接支付服务，不收集付款信息。愿文保留在当前页面内存里，刷新后清除。浏览器本地只保存语言偏好。
+
+## 第一次运行
+
+解压源码包，在包含 `package.json` 的目录中，使用 [Node.js](https://nodejs.org/) 22 或更高版本运行下列命令。无需下载额外依赖。
+
+```sh
+npm start
+```
+
+Windows 可双击 `start.cmd`，macOS 和 Linux 可运行 `sh start.sh`。在本机浏览器打开 [http://127.0.0.1:8080/](http://127.0.0.1:8080/)，按 Ctrl+C 结束服务。直接双击 HTML 文件会影响模块和语言文件加载。
+
+试用时点右下角莲花，保留三个供品并选「免费体验」，再点香炉、两边灯芯和花瓶。许愿后可逐次跪拜或连续三拜。想看模拟订单，可在第一屏改选「模拟支付」。在漫游页用右上角按钮切换昼夜、环境音和语言。
+
+- **手机**　滑动环顾，双指缩放，左下摇杆移动。手机访问请部署静态网页到可访问的站点，本机预览地址只对本机有效。
+- **电脑**　鼠标拖动环顾，滚轮缩放，用 WASD 或方向键移动。数字键 1 到 5 切换景点。
+- **兼容模式**　浏览器未提供 WebGL 2 时使用全景漫游，保留互动。可打开 [全景模式](http://127.0.0.1:8080/?view=panorama) 进行对照。
+
+![大殿模型及完成供香、点灯、供花后的供桌](docs/hall.jpg)
+
+## 你可以改什么
+
+| 想做的事 | 从这里开始 |
+| --- | --- |
+| 报告一个问题或校正一句翻译 | [参与指南](CONTRIBUTING.md) 与仓库的 Issue 模板 |
+| 添加一种语言或改愿文短句 | [翻译指南](docs/LOCALIZATION.md) 与 [语言目录](web/locales/) |
+| 关闭模拟订单、调整供品和礼拜次数 | [体验设置](web/settings.json) 与 [设置说明](docs/MAINTAINERS.md) |
+| 调整佛像、香炉、花束或殿堂 | [场景代码](web/world.js)、[模型与全景维护](docs/RENDERING.md) |
+| 调整礼拜动作、灯火和香烟 | [互动与镜头](web/journey.js)、[着色器](web/shaders.js) |
+| 改进钟声、流水或鸟鸣 | [浏览器合成音效](web/sound.js) |
+| 排查走位、切景和性能 | [漫游控制](web/visit.js)、[实时渲染](web/garden.js)、[全景播放器](web/panorama.js) |
+
+新贡献从小改动开始。请附改动理由、测试结果和素材出处。涉及仪轨时，注明适用传统、地区和参考资料。不要在公开问题或测试截图中提交真实愿文。
+
+## 测试与交付
+
+```sh
+npm test
+npm run package
+```
+
+运行测试后，第二条命令将访客网页压缩到 `release/`。部署时解压网页包，或直接发布 `web/` 目录中的文件。入口为 `index.html`，保留各级目录和许可文件。所有模型、贴图、字体和音效代码都随项目提供。使用普通静态 HTTP 服务即可，无需数据库。
+
+## 许可
+
+原创代码、模型生成程序、界面图形、演示文案及项目渲染图采用 [MIT 许可](LICENSE)。Three.js 和书法字体保留各自的许可，详见 [第三方声明](THIRD_PARTY_NOTICES.md)。所有参与者请遵守[社区行为准则](CODE_OF_CONDUCT.md)。
