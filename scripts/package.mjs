@@ -1,0 +1,13 @@
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { publicFiles } from './serve.mjs';
+import { makeZip } from './zip.mjs';
+const root = new URL('../', import.meta.url);
+const { version } = JSON.parse(await readFile(new URL('package.json', root)));
+const files = await publicFiles();
+const data = new Map();
+for (const name of [...files.keys()].sort()) data.set(name, await readFile(files.get(name)));
+const dest = new URL('release/', root);
+await mkdir(dest, { recursive: true });
+const out = new URL('yunyin-web-' + version + '.zip', dest);
+await writeFile(out, new Uint8Array(await makeZip(data).arrayBuffer()));
+console.log('Static site archive:', out.pathname, '(' + data.size + ' files)');

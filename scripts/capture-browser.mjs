@@ -1,0 +1,97 @@
+import { archive, plan } from './capture-plan.mjs';
+
+const $ = (id) => document.getElementById(id);
+const say = (message) => {
+  $('status').textContent = message;
+};
+const canvas = $('view');
+let running = false;
+let cancelled = false;
+let output;
+let renderer, gl;
+
+async function init() {
+  const { garden } = await import('../web/garden.js');
+  const { useBakedShading } = await import('../web/scene-settings.js');
+  gl = canvas.getContext('webgl2', { alpha: false, antialias: true, preserveDrawingBuffer: true });
+  if (!gl) throw Error('需要 WebGL 2。请开启浏览器图形加速。');
+  const limit = Math.min(
+    ...gl.getParameter(gl.MAX_VIEWPORT_DIMS),
+    gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
+    gl.getParameter(gl.MAX_TEXTURE_SIZE)
+  );
+  if (limit < 3072) throw Error('图形设备无法生成 3072 像素的正面图。');
+  const font = new FontFace('Temple', 'url(/web/ma.ttf)');
+  document.fonts.add(await font.load());
+  let bounce = null;
+  if (useBakedShading) {
+    const response = await fetch('/web/bounce.bin');
+    if (!response.ok) throw Error('未能读取 bounce.bin');
+    bounce = new Uint8Array(await response.arrayBuffer());
+  }
+  return garden(canvas, gl, bounce);
+}
+
+function encode(quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob?.type === 'image/webp') resolve(blob.arrayBuffer());
+        else reject(Error('未能导出 WebP。请使用支持 WebP 编码的浏览器。'));
+      },
+      'image/webp',
+      quality
+    );
+  });
+}
+
+async function capture(hallOnly) {
+  if (running) return;
+  running = true;
+  cancelled = false;
+  $('start').disabled = $('hall').disabled = true;
+  $('cancel').disabled = false;
+  $('save').hidden = true;
+  if (output) URL.revokeObjectURL(output);
+  say('准备模型及字体…');
+  try {
+    const { views } = await import('../web/positions.js');
+    const jobs = plan(views).filter((job) => !hallOnly || job.id === 1);
+    const images = new Map();
+    renderer ??= await init();
+    $('meter').max = jobs.length;
+    $('meter').value = 0;
+    let lastSize = 0;
+    for (const { name, side, camera, night } of jobs) {
+      if (cancelled) break;
+      say('正在渲染 ' + name + '　' + side + ' × ' + side);
+      if (side !== lastSize) renderer.resize(side, side, true);
+      lastSize = side;
+      if (gl.drawingBufferWidth !== side || gl.drawingBufferHeight !== side)
+        throw Error('图形缓冲区尺寸不符，请关闭其他图形应用后重试。');
+      renderer.render(camera, 0, night, true);
+      if (!renderer.valid()) throw Error('WebGL 渲染失败，请刷新此页后重试。');
+      images.set(name, new Uint8Array(await encode(side === 3072 ? 0.89 : 0.86)));
+      $('meter').value = images.size;
+    }
+    if (cancelled) return say('已取消。未修改仓库文件。');
+    if (images.size !== jobs.length) throw Error('导出数量不符，请检查视角编号。');
+    output = URL.createObjectURL(archive(images));
+    $('save').href = output;
+    $('save').download = hallOnly ? 'yunyin-hall.zip' : 'yunyin-pano.zip';
+    $('save').hidden = false;
+    say('已生成 ' + images.size + ' 张图。下载后请先解压到临时目录核对。');
+  } catch (error) {
+    say('导出失败 · ' + error.message);
+  } finally {
+    running = false;
+    $('start').disabled = $('hall').disabled = false;
+    $('cancel').disabled = true;
+  }
+}
+
+$('start').onclick = () => capture(false);
+$('hall').onclick = () => capture(true);
+$('cancel').onclick = () => {
+  cancelled = true;
+};
