@@ -18,7 +18,7 @@ import { drawSeason } from './seasons.js';
 import { skies, skyMenu, initialSky, skyText } from './climate.js';
 import { createJourney, altarEffects } from './journey.js';
 import { chooseLocale } from './content.js';
-import { closeupPose, hallStudy } from './closeup.js';
+import { closeupPose, hallStudy, hallVantages } from './closeup.js';
 import { useBakedShading } from './scene-settings.js';
 const $ = (id) => document.getElementById(id),
   on = (el, type, fn, opt) => el.addEventListener(type, fn, opt);
@@ -322,6 +322,9 @@ export function start(available, settings) {
     if (!detail) return;
     if (active === 9 && !/^king[0-3]$/.test(view))
       view = /^king[0-3]$/.test(params.get('statue')) ? params.get('statue') : 'king0';
+    const matched = active === 1 && Object.hasOwn(hallVantages, view);
+    const cropName = matched ? (view === 'doorway' || view === 'nave' ? 'group' : 'detail') : view;
+    if (!live) view = cropName;
     const pose = closeupPose(active, w / h, view);
     if (!pose) return;
     detail.view = view;
@@ -336,7 +339,7 @@ export function start(available, settings) {
     const studio = $('studio-link');
     if (studio) {
       const lang = locale.startsWith('zh') ? 'zh-Hans' : 'en';
-      const crop = { detail: 'face', hands: 'hands', robe: 'robe', group: 'full' }[view] || 'face';
+      const crop = { detail: 'face', hands: 'hands', robe: 'robe', group: 'full' }[cropName] || 'face';
       const subject = active === 1 ? 'yunyin' : active === 9 ? view : ids[active];
       studio.href = './bronze.html?work=' + subject + '&lang=' + lang + '&view=' + crop;
       studio.textContent = active === 1 || active === 9 ? '3D' : lang === 'en' ? '3D study' : '三维近观';
@@ -354,7 +357,7 @@ export function start(available, settings) {
       }
       const key = captions[i];
       button.textContent = tr[key] || available.en?.tour[key] || ['Face', 'Hands', 'Robe', 'Hall'][i];
-      button.setAttribute('aria-pressed', String(button.dataset.view === view));
+      button.setAttribute('aria-pressed', String(button.dataset.view === cropName));
     });
   }
   crops.forEach((button, i) => {
@@ -490,7 +493,9 @@ export function start(available, settings) {
     $('boot').style.opacity = 0;
     $('boot').style.pointerEvents = 'none';
     setTimeout(() => ($('boot').hidden = true), 620);
-    if (active === 1 && hallStudy.includes(params.get('look'))) viewStatue(params.get('look'));
+    const look = params.get('look');
+    if (active === 1 && (hallStudy.includes(look) || Object.hasOwn(hallVantages, look)))
+      viewStatue(look);
     else if (params.get('look') === 'detail' && worship.includes(active)) viewStatue();
     else if (params.get('look') === '1') observe(true);
     else hint();

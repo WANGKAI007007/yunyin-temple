@@ -9,6 +9,43 @@
       content="近观云隐寺七处殿堂的十二尊造像，对照三件克利夫兰艺术博物馆三维藏品。"
     />
     <link rel="stylesheet" href="./bronze.css" />
+    <style>
+      #visageLink,
+      #reverenceLink {
+        display: inline-flex;
+        align-items: center;
+        color: var(--gold);
+        border-inline-start: 1px solid var(--line);
+        padding-inline-start: 16px;
+        margin-inline-start: 12px;
+        font-size: 13px;
+        white-space: nowrap;
+        min-height: 32px;
+      }
+      #visageLink:hover,
+      #reverenceLink:hover {
+        color: #ffebc6;
+      }
+      @media (max-width: 740px) and (max-aspect-ratio: 6/5), (max-aspect-ratio: 4/5) {
+        #visageLink,
+        #reverenceLink {
+          margin: 0;
+          padding-inline-start: 10px;
+          font-size: 12px;
+        }
+        #reverenceLink:not([hidden]) ~ #visageLink {
+          display: none;
+        }
+        article:has(#visageLink:not([hidden])) #source {
+          margin-inline-start: auto;
+        }
+        @media (max-width: 360px) {
+          article:has(#visageLink:not([hidden])) h1 {
+            font-size: 17px;
+          }
+        }
+      }
+    </style>
   </head>
   <body>
     <header>
@@ -82,6 +119,13 @@
           <button data-detail="0"></button><button data-detail="1"></button
           ><button data-detail="2"></button>
         </div>
+        <div id="bodyViews" role="group" aria-label="全身观察角度" hidden>
+          <button data-angle="0" data-en="Front">正面</button>
+          <button data-angle="1" data-en="¾ view">斜侧</button>
+          <button data-angle="2" data-en="Side">侧面</button>
+          <button data-angle="3" id="stance" data-en="Detail">局部</button>
+          <a id="bodyPair" data-en="Compare">新旧对照</a>
+        </div>
         <div id="compass">
           <output id="angle">0°</output
           ><span id="tip" data-en="Drag to rotate · Pinch or scroll to zoom"
@@ -105,6 +149,8 @@
           <h1 id="name">释迦牟尼坐像</h1>
           <p id="notes"></p>
           <a id="source" href="./?start=hall&amp;look=detail&amp;lang=zh-Hans"></a>
+          <a id="reverenceLink" data-en="Hall views" hidden>仰观对照</a>
+          <a id="visageLink" data-en="Compare" hidden>宝相对照</a>
         </article>
         <section class="collection">
           <div class="legend">
@@ -145,6 +191,24 @@
         </form>
       </div>
       <div class="scroll">
+        <a id="reverence">
+          <span data-en="In the main hall · Beta 21 and 22">殿中仰观 · Beta 21 与 22</span>
+          <small data-en="Compare the head and gaze from the doorway to the cushion"
+            >从殿门到蒲团，看主尊俯首与垂眸</small
+          >
+        </a>
+        <a id="visage">
+          <span data-en="Shakyamuni’s face · Beta 20 and 21">主尊宝相 · Beta 20 与 21</span>
+          <small data-en="Compare six views of the brows, eyes, nose, lips and clay surface"
+            >眉眼、鼻唇与素胎 · 六个角度滑动对照</small
+          >
+        </a>
+        <a id="presence">
+          <span data-en="Seated Shakyamuni · Beta 19 and 20">主尊造像 · Beta 19 与 20</span>
+          <small data-en="Five views of the face, shoulders and torso"
+            >宝相、肩颈与胸腹 · 五个角度对照</small
+          >
+        </a>
         <a id="compareNew" href="./portraits.html" data-en="Compare sculptures"
           >主尊与四大天王 · 新旧对照</a
         >

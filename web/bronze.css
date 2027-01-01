@@ -233,7 +233,8 @@ canvas {
   font-size: 17px;
   letter-spacing: 0.12em;
 }
-#details {
+#details,
+#bodyViews {
   position: relative;
   display: flex;
   justify-content: center;
@@ -242,16 +243,47 @@ canvas {
   gap: 0.35rem;
   top: -6px;
 }
-#details button {
+#details button,
+#bodyViews button,
+#bodyPair {
   font: 15px var(--serif);
   padding: 0 14px;
   min-height: 37px;
   color: #c2ad93;
   border-bottom: 1px solid transparent;
 }
-#details button[aria-pressed='true'] {
+#details button[aria-pressed='true'],
+#bodyViews button[aria-pressed='true'] {
   color: #ffdda0;
   border-color: #d2a669;
+}
+#bodyViews {
+  width: min(404px, 96%);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.4fr);
+  gap: 0;
+}
+#bodyViews button,
+#bodyPair {
+  padding: 0;
+  white-space: nowrap;
+}
+#bodyPair {
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#bodyViews button:hover,
+#bodyPair:hover {
+  color: var(--ivory);
+}
+@media (max-width: 420px) {
+  #bodyViews button,
+  #bodyPair {
+    font-size: 14px;
+  }
 }
 #space.macro {
   grid-template-rows: minmax(0, 1fr) 43px 52px;
@@ -260,7 +292,9 @@ canvas {
   #space.macro {
     grid-template-rows: minmax(0, 1fr) 34px 44px;
   }
-  #details button {
+  #details button,
+  #bodyViews button,
+  #bodyPair {
     min-height: 31px;
   }
 }

@@ -1,5 +1,4 @@
-// The live studio and both editions of the slider use the same sculpt-space
-// targets. Coordinates are ordered from screen left to right in the front view.
+import { poseGuardian } from './guardian-stance.js';
 // Each pose stores [x, y, z, vertical span, horizontal span, pitch, yaw].
 const palms = {
   king0: [
@@ -21,21 +20,31 @@ const palms = {
 };
 export function detailsFor(key, view) {
   if (!Object.prototype.hasOwnProperty.call(palms, key)) return [];
-  if (view === 2) return [['法器', 'Object', null], ...palms[key]];
+  const pose = poseGuardian(Number(key[4]));
+  if (view === 2)
+    return [
+      ['法器', 'Object', null],
+      ...palms[key].map(([zh, en, [x, y, z, h, w, tilt, pan]]) => [
+        zh,
+        en,
+        [...pose.hand(x, y, z), Math.max(0.5, h * 0.79), Math.max(0.5, w * 0.79), tilt, pan],
+      ]),
+    ];
   if (view === 3) {
     const s = key !== 'king2' ? -1 : 1;
     return [
-      ['全甲', 'Armour', [0, 1.979, 0.37, 2.25, 2.25, -0.11, 0.11]],
-      ['肩甲', 'Shoulder', [s * 0.608, 2.282, 0.334, 0.87, 0.87, -0.08, s * 0.57]],
-      ['胸甲', 'Chest', [0, 2.15, 0.375, 1.28, 1.28, -0.09, 0.21 * s]],
+      ['全甲', 'Armour', [0, 1.96, 0.27, 2.17, 2.11, -0.11, 0.11]],
+      ['肩甲', 'Shoulder', [...pose.shoulder(s * 0.608, 2.282, 0.334), 0.73, 0.73, -0.08, s * 0.57]],
+      ['胸甲', 'Chest', [...pose.boss(0, 2.15, 0.375), 1.05, 1.05, -0.09, 0.21 * s]],
     ];
   }
   return [];
 }
 export function guardianPose(key, view, detail = 0) {
   if (!Object.prototype.hasOwnProperty.call(palms, key)) return null;
-  if (view === 0) return [0, 2.931, 0.272, 1.065, 1.065, -0.145, -0.16];
-  if (view === 1) return [0, 1.811, 0, 4.077, 3.37, -0.082, -0.057];
+  if (view === 0)
+    return [...poseGuardian(Number(key[4])).head(0, 2.931, 0.272), 0.796, 0.796, -0.145, -0.16];
+  if (view === 1) return [0, 1.811, 0, 3.975, 2.34, -0.051, 0];
   const options = detailsFor(key, view);
   return (options[detail] || options[0])?.[2] || null;
 }

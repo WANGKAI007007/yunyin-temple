@@ -665,8 +665,10 @@ export function embroider(st, id) {
       break;
   }
   if (st.study) {
-    if (id.startsWith('king')) armour(st);
-    else if (id === 'guanyin') stole(st);
+    if (id.startsWith('king')) {
+      st.section('waist');
+      armour(st);
+    } else if (id === 'guanyin') stole(st);
     else {
       brocade(st, id);
       if (id === 'manjusri') lotus(st);

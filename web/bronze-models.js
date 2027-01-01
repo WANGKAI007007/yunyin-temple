@@ -12,7 +12,7 @@ export const works = [
     views: [
       [0, 4.405, 0.19, 1.66, 1.43],
       [0, 2.54, 0, 5.94, 4.96],
-      [0, 2.06, 1.07, 1.07, 1.73],
+      [0, 2.148, 1.07, 1.07, 1.73],
       [0, 2.83, 0.57, 2.44, 2.93],
     ],
   },
@@ -91,7 +91,7 @@ export function framing(work, view) {
   if (view === 5) {
     // Stay centred on the brows as the subject changes. The projection
     // needs a pivot near the bridge because the head bows towards the nave.
-    if (work === works[0]) return [0, 4.34, 0.628, 0.514, 0.837, -0.212];
+    if (work === works[0]) return [0, 4.34, 0.689, 0.538, 0.902, -0.29];
     return [x, y - h * 0.052, z, h * 0.56, w * 0.75, -0.08];
   }
   const tilt = low ? -0.366 : view === 0 ? (work === works[0] ? -0.206 : -0.076) : view === 2 ? 0.11 : 0;

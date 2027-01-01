@@ -1,5 +1,9 @@
+import { mainHeadPose } from './buddha.js';
 import { patina } from './surfaces.js';
 
+// Match the orbital reflection mask to the casting in every hall view.
+const head = mainHeadPose;
+const axis = [Math.cos(head.tilt), Math.sin(head.tilt)].map((v) => v.toFixed(6)).join(',');
 export const vert = `
 layout(location=0) in vec3 a;
 layout(location=1) in vec3 n;
@@ -105,8 +109,9 @@ vec3 bronzeLeaf(vec3 b, vec3 N, vec3 V, float distanceToEye){
  // The second UV component holds the fixed, model-space wear field.
  float wear=clamp(st.y,0.,1.);
  vec3 localP=(pos-vec3(0.,1.59,-9.5))/1.085;
- vec2 orbit=vec2(abs(localP.x)-.185, dot(localP.yz-vec2(4.112,.037),vec2(.9672,.2542))-.372);
- orbit/=vec2(.197,.153);
+ vec2 orbit=vec2(abs(localP.x)-${(head.width * 0.237).toFixed(6)},
+   dot(localP.yz-vec2(${head.pivotY},${head.pivotZ}),vec2(${axis}))-${(head.height * 0.388).toFixed(6)});
+ orbit/=vec2(.204,.154);
  float socket=skin*exp(-dot(orbit,orbit))*smoothstep(.23,.53,localP.z);
  float body=sat((b.r-.01)*1.11);
  float recess=sat(.56*(1.-body)+.61*(1.-occ));
@@ -221,7 +226,7 @@ vec3 bronzeLeaf(vec3 b, vec3 N, vec3 V, float distanceToEye){
  light*=1.-.78*socket;
  lamps*=1.-.58*socket;
  lamps*=1.-countenance*.42;
- diffuse+=.078*socket*(.4+.6*day);
+ diffuse+=.061*socket*(.4+.6*day);
  light*=1.-.48*loss;
  light/=1.+.108*light;
  float metal=(.099+.901*body);
