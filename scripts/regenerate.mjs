@@ -24,6 +24,7 @@ const assets = new Set([
   'web/positions.js',
   'web/precinct.js',
   'web/figures.js',
+  'web/guardian-stance.js',
   'web/embroidery.js',
   'web/diadem.js',
   'web/sculpture.js',
