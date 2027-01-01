@@ -2,11 +2,15 @@
 
 [简体中文](README.md) · [Contributing](CONTRIBUTING.md) · [First tasks](docs/START_HERE.md) · [Releases](docs/MAINTAINERS.md)
 
-**2.0.0-beta.17** opens in the Quiet Hall. Choose **Explore** to cross the stone bridge at the east gate. Turn right into the first court. Five halls lead to a hillside path, a sutra library and a retreat.
+**2.0.0-beta.18** opens in the Quiet Hall. Choose **Explore** to cross the stone bridge at the east gate. Turn right into the first court. Five halls lead to a hillside path, a sutra library and a retreat.
+
+## Compare full figures · Beta 18
+
+Start the local server and open the [guardians](http://127.0.0.1:8080/proportions.html?lang=en#king0) or [seated Shakyamuni](http://127.0.0.1:8080/proportions.html?lang=en#yunyin). Each pair has the same orthographic camera and scale. Move the horizontal guide between shoulders and knees, check the profile, then open the [interactive sculpture](http://127.0.0.1:8080/bronze.html?work=king0&view=full&lang=en).
 
 ## Four Heavenly Kings · Yuhua Hall
 
-![The four guardian sculptures as rendered by the temple viewer](docs/guardians-17.jpg)
+![The four guardian sculptures as rendered by the temple viewer](docs/guardians-18.jpg)
 
 **Try it locally.** Run `npm start` with Node.js 22.13 or later from the directory containing `package.json` before following the local links below. Windows users can also double-click `start.cmd`.
 

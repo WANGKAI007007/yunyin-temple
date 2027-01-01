@@ -1,7 +1,7 @@
 {
   "name": "yunyin-temple",
   "private": true,
-  "version": "2.0.0-beta.17",
+  "version": "2.0.0-beta.18",
   "description": "A multilingual 3D Buddhist temple with a browser-local ritual demo.",
   "type": "module",
   "license": "MIT",

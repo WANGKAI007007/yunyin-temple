@@ -2,11 +2,15 @@
 
 [English](README.en.md)　·　[第一次参与](CONTRIBUTING.md)　·　[可认领的任务](docs/START_HERE.md)　·　[维护与发布](docs/MAINTAINERS.md)
 
-**2.0.0-beta.17**　打开云隐寺，选择「漫游」来到东山门。过桥后向右转，沿中轴走过五座殿堂。绕到侧廊，上山看梅、读经，最后沿竹径走到后山禅院。
+**2.0.0-beta.18**　打开云隐寺，选择「漫游」来到东山门。过桥后向右转，沿中轴走过五座殿堂。绕到侧廊，上山看梅、读经，最后沿竹径走到后山禅院。
+
+## 全身对照 · Beta 18
+
+启动本地服务后，打开[四大天王](http://127.0.0.1:8080/proportions.html#king0)或[大雄宝殿主尊](http://127.0.0.1:8080/proportions.html#yunyin)。同一尊像的两张图共用正交机位和比例。先拖动水平辅助线对齐肩和腰，再转到侧面看重心。点「3D」进入可旋转的[全身近观](http://127.0.0.1:8080/bronze.html?work=king0&view=full)。
 
 ## 雨花殿 · 四大天王
 
-![云隐寺四大天王，依次为持国、增长、广目和多闻](docs/guardians-17.jpg)
+![云隐寺四大天王，依次为持国、增长、广目和多闻](docs/guardians-18.jpg)
 
 **本地体验**　下载并解压源码，在含有 `package.json` 的目录使用 Node.js 22.13 或更新版本运行 `npm start`，再打开下方本地链接。Windows 也可以双击 `start.cmd`。
 
