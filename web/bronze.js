@@ -11,7 +11,7 @@ const params = new URLSearchParams(location.search);
 const initialWork = document.body.dataset.start;
 if (initialWork && !params.has('work')) {
   params.set('work', initialWork);
-  if (!params.has('view')) params.set('view', 'face');
+  if (!params.has('view')) params.set('view', initialWork.startsWith('king') ? 'full' : 'face');
 }
 const en = Number(params.get('lang') === 'en');
 const text = (zh, eng) => (en ? eng : zh);
@@ -52,8 +52,14 @@ function detailUI() {
     select('detail', detail);
   }
   const link = new URL($('compareNew').href);
+  const fullPair = (key.startsWith('king') || key === 'yunyin') && view === 1;
+  const path = fullPair ? 'proportions.html' : 'portraits.html';
+  link.pathname = link.pathname.replace(/[^/]+$/, path);
+  $('compareNew').textContent = fullPair
+    ? text('全身对照 · Beta 17 与 18', 'Full figures · Beta 17 and 18')
+    : text('历版造像 · 局部对照', 'Earlier details');
   const crop = studies.findIndex(([v, d]) => v === view && d === detail);
-  if (key.startsWith('king') && crop > 0) link.searchParams.set('angle', crop);
+  if (!fullPair && key.startsWith('king') && crop > 0) link.searchParams.set('angle', crop);
   else link.searchParams.delete('angle');
   $('compareNew').href = link.href;
 }

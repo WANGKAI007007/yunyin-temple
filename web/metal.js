@@ -1,3 +1,4 @@
+import { headCentre, headScale } from './guardian-stance.js';
 // Temple pigments. The UV pair stores reflectance (offset by eight) and wear.
 // Wear follows the metal, not the camera. Do not re-colour vitreous eye inlays.
 import { BufferAttribute } from './three.module.js';
@@ -42,7 +43,7 @@ export function applyFinish(geo, labels, id) {
   const zen = id === 'zen',
     kings = id.startsWith('king');
   const uv = new Float32Array(2 * p.count);
-  const center = zen ? 3.1 : kings ? 2.92 : id === 'maitreya' ? 3.22 : 3.32;
+  const center = zen ? 3.1 : kings ? headCentre : id === 'maitreya' ? 3.22 : 3.32;
   for (let i = 0; i < p.count; i++) {
     const dye = labels?.[i],
       inlay = enamel.has(dye),
@@ -125,7 +126,13 @@ export function applyFinish(geo, labels, id) {
       // the edge of each orbit. No wash over iris, brows, beard or metals.
       const blush =
         paint && mask > 0
-          ? mask * Math.exp(-(((Math.abs(x) - 0.149) / 0.092) ** 2 + ((y - 2.866) / 0.078) ** 2))
+          ? mask *
+            Math.exp(
+              -(
+                ((Math.abs(x) - 0.149 * headScale) / (0.092 * headScale)) ** 2 +
+                ((y - headCentre + 0.076 * headScale) / (0.078 * headScale)) ** 2
+              )
+            )
           : 0;
       if (paint) {
         gloss = 0.207 + 0.094 * rubbed - 0.064 * flake;

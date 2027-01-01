@@ -42,7 +42,7 @@ export function closeupPose(id, aspect, view = 'detail') {
     const portraitHands = aspect < 0.8;
     const settings = {
       group: [0.194, 46, 0.544],
-      hands: portraitHands ? [0.212, 37, 0.173] : [0.086, 12.8, 0.173],
+      hands: portraitHands ? [0.212, 37, 0.173] : [0.091, 12.8, 0.173],
       robe: [0.216, 26, 0.284],
     };
     const key = view === true ? 'group' : view;

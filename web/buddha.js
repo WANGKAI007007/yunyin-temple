@@ -430,6 +430,7 @@ function castGroup({ attendants = false, backdrop = true, study = false, inspect
       return ring;
     };
   }
+  const wristRise = 0.088;
   const skirt = fabricRings([
     [0.985, 1.42, 1.1, 0.45],
     [1.05, 1.8, 1.352, 0.78],
@@ -462,13 +463,32 @@ function castGroup({ attendants = false, backdrop = true, study = false, inspect
       0.078 * pleat(t - cross, 0.091) +
       0.046 * pleat(t - cross - 0.116 + spread, 0.08) +
       0.023 * pleat(t - cross - 0.225 + spread, 0.047);
-    const bump = folds * ease(f * 1.55) * s;
+    // Round each patella independently. The crossed shins lift near the
+    // centre while the cloth settles in two valleys beside the wrist rest.
+    const knee = hollow(k - 0.944, 0.25) * hollow(t - 0.587, 0.312);
+    const saddle = hollow(k - 0.493, 0.225) * hollow(t - 0.646, 0.219);
+    const ridge = 0.518 - 0.137 * q + 0.086 * q * q;
+    const crossFold =
+      ease(f * 1.72) *
+      (0.086 * pleat(t - ridge, 0.128) +
+        0.058 * pleat(t - 0.368 - 0.129 * q - 0.11 * k, 0.111) * ease(1.65 - 3.4 * q));
+    const bump = (folds * ease(f * 1.55) + 0.074 * knee - 0.036 * saddle + crossFold) * s;
     const bed = hollow(t - 0.742, 0.151) * hollow(q, 0.289);
+    // The shadow under the lower palm is cast by the hand. Leave a
+    // shallow seat in the cloth so it does not swallow the rear fingers.
+    const reach =
+      cos(a) * (d - 0.053 + 0.282 * q * q + bump) + 0.08 * s + 0.065 * f * hollow(t - 0.646, 0.113);
+    const palmSeat =
+      0.121 * hollow(q * r, 0.346) * hollow(reach - 0.971, 0.161) * ease((t - 0.539) * 4.6);
     return [
       q * (r + bump),
-      y + s * (0.019 * k * k - 0.011 * q + 0.023 * f + bump * 0.394) + 0.014 * bed,
-      cos(a) * (d - 0.053 + 0.282 * q * q + bump) + 0.08 * s + 0.065 * f * hollow(t - 0.646, 0.113),
-      l * (0.93 + 3.65 * bump - 0.16 * hollow(t - 0.676, 0.096) * f - 0.31 * bed),
+      y +
+        s * (0.128 * knee - 0.052 * saddle - 0.019 * q + 0.018 * f + bump * 0.265) +
+        0.065 * bed +
+        0.127 * ease((t - 0.529) * 3.27) * hollow(q, 0.592) -
+        palmSeat,
+      reach,
+      max(0.29, l * (0.93 + 2.73 * bump - 0.16 * hollow(t - 0.676, 0.096) * f - 0.31 * bed)),
     ];
   });
 
@@ -590,14 +610,14 @@ function castGroup({ attendants = false, backdrop = true, study = false, inspect
     const mantle = fabricRings([
       [3.59, 0.297, -0.417, 0.867, -0.398, -0.416, -0.478],
       [3.782, 0.332, -0.016, 0.837, -0.039, -0.178, -0.43],
-      [3.636, 0.467, 0.332, 1.153, 0.362, -0.107, -0.566],
-      [3.361, 0.572, 0.474, 1.358, 0.457, -0.076, -0.587],
-      [3.071, 0.594, 0.495, 1.46, 0.481, -0.011, -0.531],
-      [2.758, 0.603, 0.591, 1.512, 0.597, 0.09, -0.472],
-      [2.432, 0.528, 0.701, 1.533, 0.726, 0.232, -0.39],
-      [2.115, 0.376, 0.779, 1.512, 0.821, 0.284, -0.279],
-      [1.883, 0.258, 0.71, 1.508, 0.818, 0.315, -0.17],
-      [1.63, 0.127, 0.498, 1.302, 0.524, 0.198, -0.085],
+      [3.604, 0.481, 0.332, 1.066, 0.362, -0.107, -0.566],
+      [3.381, 0.567, 0.474, 1.199, 0.457, -0.076, -0.587],
+      [3.061, 0.595, 0.495, 1.257, 0.481, -0.011, -0.531],
+      [2.788, 0.613, 0.591, 1.276, 0.597, 0.09, -0.472],
+      [2.513, 0.563, 0.701, 1.335, 0.726, 0.232, -0.39],
+      [2.242, 0.46, 0.779, 1.341, 0.821, 0.284, -0.279],
+      [1.911, 0.306, 0.71, 1.216, 0.818, 0.315, -0.17],
+      [1.616, 0.127, 0.498, 1.137, 0.524, 0.198, -0.085],
     ]);
     const cape = (p, t) => {
       const [y, x0, z0, x1, z1, z2, z3] = mantle(t);
@@ -735,11 +755,11 @@ function castGroup({ attendants = false, backdrop = true, study = false, inspect
     // The loose trumpet cuff has a turned-under inner wall. The outer
     // silk curves from the elbow over the wrist before pooling in the lap.
     const sleeve = fabricRings([
-      [1.388, 2.124, 0.344, 0.261, 0.236, 0.65],
-      [1.255, 2.073, 0.456, 0.325, 0.332, 0.92],
-      [1.078, 1.988, 0.617, 0.345, 0.357, 1],
-      [0.924, 1.941, 0.72, 0.368, 0.381, 0.98],
-      [0.788, 1.917, 0.794, 0.383, 0.326, 0.95],
+      [1.246, 2.146, 0.344, 0.261, 0.236, 0.65],
+      [1.173, 2.107, 0.456, 0.312, 0.332, 0.92],
+      [1.059, 2.043, 0.617, 0.299, 0.357, 1],
+      [0.906, 1.977, 0.72, 0.312, 0.381, 0.98],
+      [0.788, 1.927, 0.794, 0.363, 0.326, 0.95],
       [0.687, 1.921, 0.837, 0.366, 0.301, 0.92],
       [0.598, 1.927, 0.862, 0.354, 0.287, 1.05],
       [0.587, 1.929, 0.859, 0.323, 0.262, 0.84],
@@ -762,7 +782,7 @@ function castGroup({ attendants = false, backdrop = true, study = false, inspect
         over;
       return [
         s * (x + c * d * 0.18 + 0.045 * (1 - a) * sin(pi * t)),
-        y + a * (h + wave) + (s < 0 ? 0.046 : 0) * sin(pi * t),
+        y + wristRise + a * (h + wave) + (s < 0 ? 0.046 : 0) * sin(pi * t),
         z + c * (d + wave),
         l *
           (0.89 +
@@ -784,6 +804,7 @@ function castGroup({ attendants = false, backdrop = true, study = false, inspect
     );
   }
 
+  const handsStart = parts.map((p) => p.pos.length);
   // Nested hands in dhyana. The right palm rests in the left. Their slight
   // supination and staggered fingertips keep the two layers legible from below.
   for (const s of sides) {
@@ -961,6 +982,11 @@ function castGroup({ attendants = false, backdrop = true, study = false, inspect
       true
     );
   }
+  // The wrists follow the raised inner cuffs. Move both nested palms
+  // together to keep the thumb tips and each layer of fingers in contact.
+  parts.forEach(({ pos }, k) => {
+    for (let i = handsStart[k] + 1; i < pos.length; i += 3) pos[i] += wristRise;
+  });
   // The central bronze is designed for the oblique view from the cushion.
   // Model the orbital rim, medial canthus, alae and jaw in a single casting.
   // The frame stays in local coordinates until the eye, ears and cap are set.

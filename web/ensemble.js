@@ -1,3 +1,4 @@
+import { poseGuardian } from './guardian-stance.js';
 // A single table drives both the temple study and the export cameras.
 // Pivots are in each sculpture's own coordinate system, before placement.
 import { works } from './bronze-models.js';
@@ -64,8 +65,13 @@ const guardians = [
     [title, alias],
     ['雨花殿 · 四大天王', 'Yuhua Hall · Guardians'],
     [zh, english],
-    [[0, 2.93, 0.15, 1.48, 1.21], [0, 1.813, 0, 4.085, 3.14], hand, [0, 1.962, 0.37, 2.15, 2.25]],
-    [0, 2.918, 0.367, 0.395, 0.61, -0.11]
+    [
+      [...poseGuardian(i).head(0, 2.93, 0.15), 1.07, 0.93],
+      [0, 1.813, 0, 3.975, 2.34],
+      [...poseGuardian(i).hand(...hand), hand[3] * 0.82, hand[4] * 0.82],
+      [0, 1.962, 0.27, 2.17, 2.11],
+    ],
+    [...poseGuardian(i).head(0, 2.918, 0.367), 0.276, 0.43, -0.11]
   )
 );
 const attendants = [-1, 1].map((s) => {
@@ -231,7 +237,7 @@ export function shrinePose(work, full = false) {
     return [...work.views[1], -0.081];
   }
   if (key === 'yunyin') return [0, 3.768, 0.05, 3.62, 2.68, -0.21];
-  if (key.startsWith('king')) return [0, 2.42, 0.19, 2.69, 1.9, -0.198];
+  if (key.startsWith('king')) return [0, 2.5, 0.16, 2.52, 1.86, -0.158];
   if (key === 'guanyin') return [0, 2.938, 0.11, 2.85, 1.81, -0.195];
   if (key === 'young' || key === 'elder')
     return [work.views[0][0] * 0.87, 3.034, 0.165, 2.09, 1.28, -0.185];
