@@ -14,11 +14,11 @@ canvas{width:min(28rem,100%);height:auto;border-radius:.5rem}
 [hidden]{display:none}
 </style>
 <h1>云隐寺 · 全景图导出</h1>
-<p>用当前模型生成全景模式所需的日夜场景。需要 WebGL 2 和 WebP 编码支持。请保留本页直到下载完成，导出过程不会改写仓库。</p>
+<p>用当前模型生成全院 23 处日夜全景和四季材质蒙版，共 368 张图。需要 WebGL 2 和 WebP 编码支持。请保留本页直到下载完成，导出过程不会改写仓库。</p>
 <button id="start">全部场景</button>
 <button id="hall">仅大殿</button>
 <button id="cancel" disabled>取消</button>
-<progress id="meter" aria-label="渲染进度" value="0" max="86"></progress>
+<progress id="meter" aria-label="渲染进度" value="0" max="368"></progress>
 <p id="status" role="status">准备就绪。首次可选「仅大殿」试渲染。</p>
 <a id="save" hidden download>下载 ZIP</a>
 <canvas id="view" width="1" height="1" aria-label="最近渲染的一面"></canvas>

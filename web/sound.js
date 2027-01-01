@@ -1,4 +1,4 @@
-// Web Audio sound effects. Buffers are synthesized once, after a visitor's gesture.
+// Web Audio effects. Decode local cues and generate the ambient bed on user input.
 const sr = 22050,
   tau = 2 * Math.PI,
   random = (a, b) => a + (b - a) * Math.random();
@@ -9,13 +9,99 @@ let ctx,
   bronze,
   lastHit = -100;
 const voices = new Set();
+// Fetch bytes without opening an audio device. Decode on the first gesture.
+// The server never receives interaction logs or request parameters.
+const files = new Map();
+const decoded = new Map();
+let weather = 'clear',
+  lastDrum = -100,
+  played = 0;
+function bytes(name) {
+  if (!files.has(name))
+    files.set(
+      name,
+      fetch(new URL('./audio/' + name + '.mp3', import.meta.url))
+        .then((r) => {
+          if (!r.ok) throw Error('Unavailable sound');
+          return r.arrayBuffer();
+        })
+        .catch(() => {
+          files.delete(name);
+          return null;
+        })
+    );
+  return files.get(name);
+}
+export function prepareSounds() {
+  if (navigator.connection?.saveData) return;
+  bytes('gong');
+  bytes('drum');
+}
+function sample(name) {
+  if (!decoded.has(name))
+    decoded.set(
+      name,
+      bytes(name)
+        .then(
+          (b) =>
+            b &&
+            new Promise((resolve, reject) => {
+              ctx.decodeAudioData(b.slice(0), resolve, reject);
+            })
+        )
+        .catch(() => null)
+        .then((value) => {
+          if (!value) decoded.delete(name);
+          return value;
+        })
+    );
+  return decoded.get(name);
+}
+export function soundWeather(next) {
+  if (weather === next) return;
+  weather = next;
+  if (bed?.on) mixSky(bed);
+}
+function mixSky(b) {
+  const wet = weather === 'summer',
+    cold = weather === 'winter';
+  const fade = (node, v) => node.gain.setTargetAtTime(v, ctx.currentTime, 0.28);
+  fade(b.dark, b.night && !cold && !wet ? 1 : 0);
+  fade(b.day, !b.night && !wet ? (cold ? 0.37 : 1) : 0);
+  fade(b.stream, wet ? 0.31 : cold ? 0.47 : 1);
+  fade(b.shower, wet ? 0.81 : 0);
+  if (wet && !b.rain)
+    sample('rain').then((buf) => {
+      if (!buf || b !== bed || !b.on || b.rain || weather !== 'summer') return;
+      b.rain = play(buf, b.shower, true);
+    });
+  clearTimeout(b.dry);
+  if (!wet && b.rain)
+    b.dry = setTimeout(() => {
+      if (b === bed && weather !== 'summer' && b.rain) {
+        b.rain.stop();
+        b.rain = null;
+      }
+    }, 2100);
+  birds(b);
+}
+export function silenceStrikes() {
+  played++;
+  if (!ctx) return;
+  for (const src of voices) {
+    src.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.025);
+    src.stop(ctx.currentTime + 0.16);
+  }
+  voices.clear();
+}
+
 function unlock() {
   const Audio = window.AudioContext || window.webkitAudioContext;
   if (!Audio) return false;
   try {
     if (!ctx || ctx.state === 'closed') {
       ctx = new Audio();
-      lastHit = -100;
+      lastHit = lastDrum = -100;
       const silent = ctx.createBufferSource();
       silent.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
       silent.connect(ctx.destination);
@@ -103,7 +189,7 @@ function cricket() {
 }
 function birds(b) {
   clearTimeout(b.chirp);
-  if (b.night || !b.on) return;
+  if (b.night || !b.on || weather === 'summer') return;
   b.chirp = setTimeout(
     () => {
       if (b !== bed || !b.on || b.night) return;
@@ -147,7 +233,17 @@ export function ambient(on, night = false) {
       day = gain(master, 1);
     water ??= brook();
     insects ??= cricket();
-    bed = { master, dark, day, flow: play(water, master, true), bugs: play(insects, dark, true) };
+    const stream = gain(master, 1),
+      shower = gain(master, 0);
+    bed = {
+      master,
+      dark,
+      day,
+      stream,
+      shower,
+      flow: play(water, stream, true),
+      bugs: play(insects, dark, true),
+    };
   }
   const b = bed;
   if (b.on === on && b.night === night) return;
@@ -156,12 +252,15 @@ export function ambient(on, night = false) {
   b.night = night;
   const fade = (node, value) => node.gain.setTargetAtTime(value, ctx.currentTime, 0.19);
   fade(b.master, on ? 1 : 0);
-  fade(b.dark, night ? 1 : 0);
-  fade(b.day, night ? 0 : 1);
-  birds(b);
+  if (on) mixSky(b);
+  else clearTimeout(b.chirp);
   if (!on)
     b.stop = setTimeout(() => {
       if (b !== bed || b.on) return;
+      clearTimeout(b.dry);
+      b.rain?.stop();
+      b.stream.disconnect();
+      b.shower.disconnect();
       b.flow.stop();
       b.bugs.stop();
       b.master.disconnect();
@@ -226,18 +325,25 @@ function bell() {
     }
   });
 }
-export function strike() {
-  if (!unlock() || ctx.currentTime - lastHit < 0.58) return;
-  lastHit = ctx.currentTime;
-  bronze ??= bell();
+// A tap is a single requested sound, independent of continuous ambience.
+export async function strike(kind = 'gong') {
+  const drum = kind === 'drum';
+  if (!unlock() || ctx.currentTime - (drum ? lastDrum : lastHit) < (drum ? 0.36 : 0.58)) return false;
+  if (drum) lastDrum = ctx.currentTime;
+  else lastHit = ctx.currentTime;
+  const ticket = played;
+  const clip = await sample(drum ? 'drum' : 'gong');
+  if (ticket !== played || document.hidden) return false;
+  if (!clip && drum) return false;
+  if (!clip) bronze ??= bell();
   if (voices.size >= 4) {
     const oldest = voices.values().next().value;
     oldest.bus.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
     oldest.stop(ctx.currentTime + 0.35);
     voices.delete(oldest);
   }
-  const bus = gain(ctx.destination, 0.82);
-  const src = play(bronze, bus);
+  const bus = gain(ctx.destination, clip ? (drum ? 0.72 : 0.5) : 0.82);
+  const src = play(clip || bronze, bus);
   src.bus = bus;
   voices.add(src);
   src.onended = () => {
@@ -245,4 +351,29 @@ export function strike() {
     src.disconnect();
     bus.disconnect();
   };
+  return true;
+}
+
+// Single, dry, inharmonic wooden bead impact. Follows ambient sound preference.
+export function beadTap() {
+  if (!unlock()) return;
+  for (const [f, a, s] of [
+    [760, 0.052, 0.048],
+    [1890, 0.015, 0.022],
+    [430, 0.023, 0.033],
+  ]) {
+    const o = ctx.createOscillator(),
+      g = ctx.createGain(),
+      t = ctx.currentTime;
+    o.frequency.value = f;
+    g.gain.setValueAtTime(a, t);
+    g.gain.exponentialRampToValueAtTime(0.00001, t + s * 3);
+    o.connect(g).connect(ctx.destination);
+    o.onended = () => {
+      o.disconnect();
+      g.disconnect();
+    };
+    o.start(t);
+    o.stop(t + s * 3);
+  }
 }

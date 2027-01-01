@@ -1,8 +1,24 @@
+import { createSanctuary } from './quiet.js';
 import { projection, loadPano } from './panorama.js';
-import { views } from './positions.js';
-import { ambient, strike } from './sound.js';
+import {
+  stations as views,
+  route,
+  worship,
+  byView,
+  ids,
+  canWalk as walkable,
+  placeAt,
+  heightAt,
+} from './precinct.js';
+import { atlas, actionAt, travel } from './pilgrim.js';
+import { createHallRites } from './hall-rites.js';
+import { drawHallGifts } from './local-gifts.js';
+import { ambient, strike, soundWeather, prepareSounds, silenceStrikes } from './sound.js';
+import { drawSeason } from './seasons.js';
+import { skies, skyMenu, initialSky, skyText } from './climate.js';
 import { createJourney, altarEffects } from './journey.js';
 import { chooseLocale } from './content.js';
+import { closeupPose, hallStudy } from './closeup.js';
 import { useBakedShading } from './scene-settings.js';
 const $ = (id) => document.getElementById(id),
   on = (el, type, fn, opt) => el.addEventListener(type, fn, opt);
@@ -12,36 +28,9 @@ const { PI, sin, cos, abs, hypot, max, min } = Math,
   now = () => performance.now(),
   sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export function walkable(x, z) {
-  const a = abs(x);
-  if (a > 17.1 || z > 26.62 || z < -4.84) return false;
-  if (z > 7.68 && z < 20.04 && a > 1.76 && a < 13.33) return false;
-  if (z < 4.04 && a > 3.58 && a < 11.81) return false;
-  if (z < -3.76 && a > 1.31) return false;
-  if (z < 0.8 && a > 2.53 && a < 11.85) return false;
-  if (z <= 4.04 && z >= 0.8 && a > 3.58 && a < 11.85) return false;
-  if (z < 0.56 && a > 11.81 && a < 12.08) return false;
-  if (hypot(x + 13, z - 1.2) < 1.53 || hypot(x - 14, z - 2.5) < 0.39) return false;
-  if (x < -10.94 && x > -12.36 && abs(z - 1.2) < 0.57) return false;
-  if (x > 11.4 && x < 16.58 && abs(a - 14) > 1.37 && abs(z - 2.5) < 2.5) return false;
-  for (let [X, Z, D] of [
-    [3.19, 20.75, 0.82],
-    [3.19, 7.4, 0.79],
-    [4.86, 4.02, 0.81],
-    [5.94, 6.7, 1.36],
-    [9.6, 22.36, 1.65],
-    [12, 25, 0.89],
-    [11.6, 5.9, 1.17],
-    [14, -7, 0.83],
-  ]) {
-    if (hypot(a - X, z - Z) < D) return false;
-  }
-  for (let dx of [-2.68, 2.68])
-    for (let dz of [-2.68, 2.68])
-      if (hypot(x + 13 + dx, z - 1.2 + dz) < 0.66 || hypot(x - 14 + dx, z - 2.5 + dz) < 0.66)
-        return false;
-  return true;
-}
+export { walkable };
+const codeFor = (n, isNight) => (n >= 7 ? 'r' : '') + n + (isNight ? '1' : '0');
+
 export function start(available, settings) {
   const reduce = matchMedia('(prefers-reduced-motion:reduce)').matches,
     coarse = matchMedia('(pointer:coarse)').matches;
@@ -51,15 +40,16 @@ export function start(available, settings) {
     real = $('real'),
     guide = $('guide'),
     pad = $('pad');
-  let saved;
+  let saved, lastSky;
   try {
     saved = localStorage.getItem('yunyin-language');
+    lastSky = localStorage.getItem('yunyin-sky');
   } catch {}
   let w = innerWidth,
     h = innerHeight,
     locale = chooseLocale(Object.keys(available), settings.defaultLocale, params.get('lang'), saved);
   let tr = available[locale].tour,
-    night = false,
+    night = params.get('night') === '1',
     sound = false,
     live = null,
     current = 0,
@@ -72,7 +62,7 @@ export function start(available, settings) {
     cube = null,
     faceID = '',
     lastPos = '',
-    ringStart = 0,
+    season = initialSky(params.get('season'), lastSky),
     ready = false;
   const c = { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, fov: 60, shift: 0 },
     keys = new Set(),
@@ -83,6 +73,47 @@ export function start(available, settings) {
     sx = 0,
     sy = 0,
     lastStep = 0;
+  c.seasonIndex = skies.indexOf(season);
+  const weather = skyMenu(season, (sky) => {
+    season = sky;
+    c.seasonIndex = skies.indexOf(sky);
+    lastPos = '';
+    soundWeather(worship.includes(active) ? 'clear' : sky);
+    try {
+      localStorage.setItem('yunyin-sky', sky);
+    } catch {}
+    hideHint();
+  });
+  if ('requestIdleCallback' in window) window.requestIdleCallback(prepareSounds, { timeout: 3500 });
+  else setTimeout(prepareSounds, 1800);
+  let auto = null,
+    destination = null,
+    suspended = false;
+  const gifts4 = {};
+  const atlasUI = atlas({
+    lang: () => locale,
+    live: () => !!live,
+    walkEnabled: () => !reduce,
+    select: navigate,
+    interrupt: stopWalking,
+  });
+  const rites = createHallRites({
+    lang: () => locale,
+    reduce,
+    sound: () => sound,
+    onGift(id, value) {
+      gifts4[id] = value;
+    },
+    onClose() {
+      locate(current);
+      setLabels();
+    },
+    onPractice(mode) {
+      suspended = true;
+      soundWeather('clear');
+      quiet.practice(mode);
+    },
+  });
   const journey = createJourney({
     available,
     settings,
@@ -98,13 +129,49 @@ export function start(available, settings) {
     },
   });
   c.gifts = journey.gifts;
-  const links = ['arch', 'hall', 'tower', 'flower', 'hill'].map((ic, i) => {
-    const b = document.createElement('button');
-    b.innerHTML = icon(ic) + '<span></span>';
-    b.onclick = () => go(i);
-    $('places').append(b);
-    return b;
+  let launched = false;
+  const quiet = createSanctuary({
+    lang: () => locale,
+    night: () => night,
+    sound: () => sound,
+    exit: async (toRitual, onlyBows = false) => {
+      quiet.hide();
+      soundWeather(season);
+      if (!launched) {
+        $('boot').hidden = false;
+        $('boot').style.opacity = '1';
+        $('boot').style.pointerEvents = 'auto';
+        current = toRitual ? 1 : 7;
+        launched = true;
+        await init();
+      }
+      if (!ready) return;
+      if (toRitual) {
+        suspended = false;
+        await ritual(onlyBows);
+      } else {
+        if (!suspended && current !== 7) await go(7);
+        if (suspended && !live && faceID !== codeFor(current, night)) await go(current, true);
+        setActive(active);
+        suspended = false;
+        hint();
+      }
+    },
   });
+  $('quiet-open').onclick = () => {
+    if (lock || journey.active || rites.active) return;
+    stopWalking();
+    suspended = true;
+    weather.close();
+    keys.clear();
+    fingers.clear();
+    resetPad();
+    move = 0;
+    menu(false);
+    hideHint();
+    soundWeather('clear');
+    quiet.show();
+  };
   for (let lang in available) {
     const btn = document.createElement('button');
     btn.textContent = available[lang].tour.name;
@@ -117,7 +184,7 @@ export function start(available, settings) {
       } catch {}
       menu(false);
       setLabels();
-      hint();
+      if (!quiet.active) hint();
     };
     $('languages').append(btn);
   }
@@ -129,14 +196,29 @@ export function start(available, settings) {
   }
   function setActive(n) {
     active = n;
-    links.forEach((b, i) => b.setAttribute('aria-current', String(i === n)));
-    $('verb').textContent = journey.label;
-    $('ritual').setAttribute('aria-label', journey.label);
-    $('ritual').title = journey.label;
+    $('action').hidden = !!auto;
+    const indoors = worship.includes(n);
+    $('weather').hidden = indoors;
+    $('closeup').hidden = !indoors || !!auto;
+    $('closeup').querySelector('span').textContent =
+      tr.closeup || available.en?.tour.closeup || 'View statue';
+    if (indoors) weather.close();
+    soundWeather(quiet.active || indoors ? 'clear' : season);
+    const verb = atlasUI.update(n, destination) || journey.label;
+    $('verb').textContent = verb;
+    $('ritual').setAttribute('aria-label', verb);
+    $('ritual').title = verb;
+    $('ritual')
+      .querySelector('use')
+      .setAttribute('href', '#' + ({ 7: 'arch', 2: 'gong', 10: 'barrel', 4: 'hill' }[n] || 'flower'));
     label('bell', 'ring');
   }
   function setLabels() {
     document.documentElement.lang = locale;
+    quiet.labels();
+    const skyLabels = weather.labels(locale);
+    $('drum').title = skyLabels[6];
+    $('drum').setAttribute('aria-label', skyLabels[6]);
     label('time', night ? 'day' : 'night', night ? 'sun' : 'moon');
     label('audio', sound ? 'soundOff' : 'soundOn', sound ? 'sound' : 'muted');
     $('audio').setAttribute('aria-pressed', String(sound));
@@ -152,19 +234,18 @@ export function start(available, settings) {
     label('close', 'close');
     label('pad', 'move');
     $('places').setAttribute('aria-label', tr.locations);
-    links.forEach(
-      (b, i) =>
-        (b.lastElementChild.textContent = tr[['bridge', 'hall', 'bellTower', 'pond', 'aerial'][i]])
-    );
     setActive(active);
     for (let b of $('languages').children) b.setAttribute('aria-pressed', String(b.lang === locale));
     guide.querySelector('h2').textContent = tr.help;
     $('resume').textContent = tr.resume;
+    $('observe').textContent = tr.observe || available.en?.tour.observe || 'Hide controls';
     $('instructions').innerHTML =
       '<p>' +
       tr.look +
       '</p><p>' +
       (live ? tr.walk : tr.walkPanorama) +
+      '</p><p>' +
+      skyLabels[8] +
       '</p><p>' +
       journey.guide +
       '</p><small>' +
@@ -180,6 +261,7 @@ export function start(available, settings) {
     if (!e.target.closest('#language,#languages')) menu(false);
   });
   $('help').onclick = () => {
+    if (quiet.active) return quiet.about();
     keys.clear();
     resetPad();
     setLabels();
@@ -205,6 +287,7 @@ export function start(available, settings) {
   on(document, 'fullscreenchange', setLabels);
   $('audio').onclick = () => {
     sound = !sound;
+    if (!sound) silenceStrikes();
     ambient(sound, night);
     setLabels();
   };
@@ -213,7 +296,7 @@ export function start(available, settings) {
     night = !night;
     setLabels();
     if (sound) ambient(true, night);
-    if (!live) await go(current, true);
+    if (!live && !quiet.active) await go(current, true);
   };
   function tip(msg, duration = 1650) {
     clearTimeout(tipT);
@@ -221,7 +304,120 @@ export function start(available, settings) {
     $('tip').style.opacity = 1;
     tipT = setTimeout(() => ($('tip').style.opacity = 0), duration);
   }
+  let observing = false,
+    detail = null;
+  const study = $('study');
+  const crops = [...study.querySelectorAll('[data-view]')];
+  const captions = ['studyFace', 'studyHands', 'studyRobe', 'studyGroup'];
+  function frameStudy(view) {
+    if (!detail) return;
+    if (active === 9 && !/^king[0-3]$/.test(view))
+      view = /^king[0-3]$/.test(params.get('statue')) ? params.get('statue') : 'king0';
+    const pose = closeupPose(active, w / h, view);
+    if (!pose) return;
+    detail.view = view;
+    Object.assign(c, pose);
+    defaultFov = pose.fov;
+    zoom = 1;
+    lastPos = '';
+    if (!worship.includes(active)) return;
+    study.hidden = false;
+    study.setAttribute('aria-label', tr.closeup || 'View statue');
+    $('study-exit').setAttribute('aria-label', tr.resume);
+    const studio = $('studio-link');
+    if (studio) {
+      const lang = locale.startsWith('zh') ? 'zh-Hans' : 'en';
+      const crop = { detail: 'face', hands: 'hands', robe: 'robe', group: 'full' }[view] || 'face';
+      const subject = active === 1 ? 'yunyin' : active === 9 ? view : ids[active];
+      studio.href = './bronze.html?work=' + subject + '&lang=' + lang + '&view=' + crop;
+      studio.textContent =
+        active === 1 || active === 9 ? '3D' : lang === 'en' ? '3D study' : '三维近观';
+      studio.title = lang === 'en' ? 'Rotate the sculptures in 3D' : '三维造像近观与馆藏对照';
+      studio.setAttribute('aria-label', studio.title);
+    }
+    crops.forEach((button, i) => {
+      button.hidden = active !== 1 && active !== 9;
+      if (active === 9) {
+        button.textContent = (
+          locale.startsWith('zh') ? ['持国', '增长', '广目', '多闻'] : ['I', 'II', 'III', 'IV']
+        )[i];
+        button.setAttribute('aria-pressed', String(view === 'king' + i));
+        return;
+      }
+      const key = captions[i];
+      button.textContent = tr[key] || available.en?.tour[key] || ['Face', 'Hands', 'Robe', 'Hall'][i];
+      button.setAttribute('aria-pressed', String(button.dataset.view === view));
+    });
+  }
+  crops.forEach((button, i) => {
+    button.onclick = () => frameStudy(active === 9 ? 'king' + i : button.dataset.view);
+  });
+  $('study-exit').onclick = () => observe(false);
+  function viewStatue(view = 'detail') {
+    const pose = closeupPose(active, w / h, view);
+    if (
+      !pose ||
+      !ready ||
+      lock ||
+      observing ||
+      auto ||
+      rites.active ||
+      journey.active ||
+      quiet.active ||
+      atlasUI.opened
+    )
+      return;
+    detail = { view, camera: { ...c }, current, active, zoom, defaultFov, aspect: w / h };
+    observe(true);
+    current = active;
+    strolling = false;
+    frameStudy(view);
+  }
+  $('closeup').onclick = () => viewStatue();
+
+  function observe(value) {
+    if (!ready || lock || journey.active || quiet.active || rites.active || atlasUI.opened) return;
+    if (guide.open) guide.close();
+    stopWalking();
+    resetPad();
+    keys.clear();
+    fingers.clear();
+    move = 0;
+    weather.close();
+    menu(false);
+    hideHint();
+    observing = value;
+    document.body.classList.toggle('observing', observing);
+    if (value) {
+      walk.setAttribute('tabindex', '0');
+      walk.setAttribute(
+        'aria-label',
+        tr.restoreUI || available.en?.tour.restoreUI || 'Tap to show controls'
+      );
+      walk.focus({ preventScroll: true });
+      tip(tr.restoreUI || available.en?.tour.restoreUI || 'Tap to show controls', 2900);
+    } else {
+      study.hidden = true;
+      walk.removeAttribute('tabindex');
+      walk.removeAttribute('aria-label');
+      $('tip').style.opacity = 0;
+      if (detail) {
+        const saved = detail;
+        detail = null;
+        current = saved.current;
+        Object.assign(c, saved.camera);
+        defaultFov = saved.aspect === w / h ? saved.defaultFov : fov(current);
+        zoom = saved.zoom;
+        c.fov = defaultFov * zoom;
+        setActive(saved.active);
+        lastPos = '';
+        $('closeup').focus({ preventScroll: true });
+      } else $('help').focus({ preventScroll: true });
+    }
+  }
+  $('observe').onclick = () => observe(true);
   function hint() {
+    if (observing) return;
     clearTimeout(hintT);
     $('hint').innerHTML =
       icon(coarse ? 'drag' : 'mouse') +
@@ -234,24 +430,30 @@ export function start(available, settings) {
   }
   function fov(idx) {
     const a = w / h;
-    let mobile = [78, 83, 84, 76, 76, 84, 89][idx],
+    let mobile = [78, 83, 84, 76, 76, 84, 89][idx] ?? (idx === 9 ? 91 : 81),
       desk = views[idx][5];
     return desk + (mobile - desk) * clamp((1.12 - a) / 0.63, 0, 1) + max(0, 0.47 - a) * 42;
   }
   function locate(idx) {
     c.shift = 0;
     [c.x, c.y, c.z, c.yaw, c.pitch] = views[idx];
-    if (live && idx === 0 && w / h < 0.77) c.z = 25.65;
+    if (idx === 1 && params.get('start') === 'altar' && !ready) {
+      c.pitch = 0.055;
+    }
     if (idx === 0 && w / h < 0.77) c.pitch = 0.12;
     zoom = 1;
     c.fov = defaultFov = fov(idx);
+    if (idx === 1 && params.get('start') === 'altar' && !ready)
+      c.fov = defaultFov = w / h < 0.8 ? 75 : 49;
     move = 0;
-    setActive(idx >= 5 ? 0 : idx);
+    setActive(idx);
   }
   function resize() {
     w = innerWidth;
     h = innerHeight;
-    defaultFov = fov(current);
+    defaultFov = detail ? closeupPose(active, w / h, detail.view).fov : fov(current);
+    // A zoom that fits a landscape screen can exceed the limits in portrait.
+    if (detail) zoom = min(zoom, 102 / defaultFov);
     c.fov = defaultFov * zoom;
     if (live) live.resize(w, h);
     const fx = $('petals');
@@ -265,7 +467,7 @@ export function start(available, settings) {
     if (cube) projector(cube, c, true);
   }
   async function fetchCube(index, isNight) {
-    const code = '' + index + (isNight ? 1 : 0);
+    const code = codeFor(index, isNight);
     return faceID === code && cube ? cube : loadPano(code);
   }
   function showCube(next) {
@@ -280,10 +482,14 @@ export function start(available, settings) {
     $('boot').style.opacity = 0;
     $('boot').style.pointerEvents = 'none';
     setTimeout(() => ($('boot').hidden = true), 620);
-    hint();
+    if (active === 1 && hallStudy.includes(params.get('look'))) viewStatue(params.get('look'));
+    else if (params.get('look') === 'detail' && worship.includes(active)) viewStatue();
+    else if (params.get('look') === '1') observe(true);
+    else hint();
   }
   async function go(index, keep = false) {
     if (!ready) return;
+    stopWalking();
     const id = ++revision;
     lock = true;
     move = 0;
@@ -327,42 +533,94 @@ export function start(available, settings) {
   function visitStep(dir) {
     if (lock || now() - lastStep < 490) return;
     lastStep = now();
-    let order = [0, 5, 6, 1],
-      n = order.indexOf(current);
-    if (n === -1) go(dir > 0 ? 1 : 0);
-    else if ((n === 3 && dir > 0) || (n === 0 && dir < 0)) {
-      if (n === 3) ritual();
-      else go(3);
-    } else go(order[n + dir]);
+    let i = route.indexOf(current);
+    go(route[(Math.max(i, 0) + route.length + dir) % route.length]);
   }
-  async function ritual() {
-    if (!ready || lock || journey.active) return;
+  function stopWalking() {
+    if (!auto) return;
+    auto = null;
+    destination = null;
+    move = 0;
+    strolling = false;
+    setActive(placeAt(c.x, c.z));
+  }
+  function navigate(index, walking = false) {
+    if (lock || !ready || journey.active || rites.active || quiet.active) return;
+    stopWalking();
     hideHint();
+    move = 0;
+    keys.clear();
+    fingers.clear();
+    resetPad();
+    if (!live || !walking || current === 4 || index === 4 || reduce) return go(index);
+    auto = travel(c, index);
+    if (!auto) {
+      tip(tr.fail);
+      return;
+    }
+    destination = index;
+    setActive(active);
+    tip(atlasUI.label(22));
+  }
+  async function ritual(onlyBows = false) {
+    if (!ready || lock || journey.active || quiet.active) return;
+    hideHint();
+    weather.close();
     keys.clear();
     fingers.clear();
     resetPad();
     move = 0;
     await go(1);
-    if (current !== 1 || lock) return;
+    if (current !== 1 || lock || quiet.active) return;
     $('tip').style.opacity = 0;
-    journey.open();
+    journey.open(onlyBows === true);
   }
-  $('bell').onclick = () => {
-    if (now() - ringStart < 540 && ringStart) return;
-    strike();
-    ringStart = now();
-    $('bell').classList.remove('hit');
-    void $('bell').offsetWidth;
-    $('bell').classList.add('hit');
+  for (const id of ['bell', 'drum']) {
+    const b = $(id);
+    let last = -1000;
+    b.onclick = async () => {
+      if (now() - last < (id === 'drum' ? 380 : 600)) return;
+      last = now();
+      b.classList.remove('hit');
+      void b.offsetWidth;
+      b.classList.add('hit');
+      const ok = await strike(id === 'drum' ? 'drum' : 'gong');
+      if (!ok && !document.hidden && !quiet.active) tip((skyText[locale] || skyText.en)[7]);
+    };
+  }
+  $('action').onclick = async () => {
+    if (!ready || lock || journey.active || rites.active || quiet.active) return;
+    stopWalking();
+    const n = active;
+    if (n === 2 || n === 10) {
+      $(n === 2 ? 'bell' : 'drum').click();
+      return;
+    }
+    if (n === 11 || byView.has(n)) {
+      hideHint();
+      weather.close();
+      resetPad();
+      keys.clear();
+      fingers.clear();
+      move = 0;
+      await go(n);
+      if (current === n && !lock && !quiet.active) rites.open(ids[n]);
+      return;
+    }
+    if ([1, 0, 3, 5, 6].includes(n)) return ritual();
+    if (actionAt[n] != null) return navigate(actionAt[n], true);
   };
-  $('action').onclick = ritual;
   function tap(x, y) {
-    if (!live) {
-      visitStep(cos(c.yaw) < -0.3 ? -1 : 1);
+    if (observing) {
+      observe(false);
       return;
     }
     if (current === 4) {
-      go(0);
+      go(7);
+      return;
+    }
+    if (!live) {
+      visitStep(cos(c.yaw - views[current][3]) < -0.3 ? -1 : 1);
       return;
     }
     const a = Math.atan((((x / w - 0.5) * 2 * w) / h) * Math.tan((c.fov * PI) / 360));
@@ -379,11 +637,19 @@ export function start(available, settings) {
     return hypot(a.x - b.x, a.y - b.y);
   }
   function setZoom(z) {
-    zoom = clamp(z, 0.54, min(1.4, 102 / defaultFov));
+    zoom = clamp(
+      z,
+      detail ? 0.62 : observing ? 0.34 : 0.54,
+      min(detail ? 2.5 : 1.4, 102 / defaultFov)
+    );
     c.fov = defaultFov * zoom;
   }
   on(walk, 'pointerdown', (e) => {
     if (!ready || lock || e.button > 0) return;
+    if (auto) {
+      stopWalking();
+      return;
+    }
     hideHint();
     walk.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -448,6 +714,7 @@ export function start(available, settings) {
   }
   on(pad, 'pointerdown', (e) => {
     if (grab != null) return;
+    stopWalking();
     hideHint();
     grab = e.pointerId;
     pad.setPointerCapture(grab);
@@ -462,6 +729,11 @@ export function start(available, settings) {
       if (e.pointerId === grab) resetPad();
     });
   on(window, 'keydown', (e) => {
+    if (rites.active || atlasUI.opened) return;
+    if (quiet.active) {
+      if (e.key === 'Escape') menu(false);
+      return;
+    }
     if (journey.active) {
       if (e.key === 'Escape' && !e.isComposing) journey.close();
       return;
@@ -469,16 +741,48 @@ export function start(available, settings) {
     if (e.key === 'Escape') menu(false);
     if (guide.open || e.ctrlKey || e.metaKey || e.altKey) return;
     let code = e.code;
+    if (detail && (active === 1 || active === 9) && /^Digit[1-4]$/.test(code)) {
+      e.preventDefault();
+      const i = Number(code.at(-1)) - 1;
+      frameStudy(active === 9 ? 'king' + i : hallStudy[i]);
+      return;
+    }
+    if (study.contains(e.target) && (code === 'Enter' || code === 'Space')) return;
+    if (code === 'KeyH' || (observing && ['Escape', 'Enter', 'Space'].includes(code))) {
+      e.preventDefault();
+      if (!e.repeat) observe(!observing);
+      return;
+    }
+    if (code === 'KeyV' && !e.repeat) {
+      if (detail) observe(false);
+      else if (!observing) viewStatue();
+      return;
+    }
+    if (detail) {
+      if (code.startsWith('Arrow')) {
+        e.preventDefault();
+        c.yaw += 0.032 * ((code === 'ArrowRight') - (code === 'ArrowLeft'));
+        c.pitch = clamp(
+          c.pitch + 0.032 * ((code === 'ArrowUp') - (code === 'ArrowDown')),
+          -1.43,
+          1.43
+        );
+      }
+      return;
+    }
     if (/^Key[WASD]$|^Arrow/.test(code)) {
       e.preventDefault();
+      stopWalking();
       keys.add(code);
       hideHint();
-      if (!live && !e.repeat && /Key[WS]|Up|Down/.test(code)) visitStep(/KeyW|Up/.test(code) ? 1 : -1);
+      if (!live && !e.repeat && /Key[WS]|Up|Down/.test(code))
+        visitStep(/KeyW|Up/.test(code) ? 1 : -1);
     }
     if (/^Digit[1-5]$/.test(code)) go(Number(code.slice(-1)) - 1);
   });
   on(window, 'keyup', (e) => keys.delete(e.code));
   on(window, 'blur', () => {
+    weather.close();
     keys.clear();
     fingers.clear();
     resetPad();
@@ -486,21 +790,26 @@ export function start(available, settings) {
   });
   on(document, 'visibilitychange', () => {
     prev = now();
+    if (document.hidden) silenceStrikes();
     if (sound) ambient(!document.hidden, night);
   });
 
-  // Navigation is restricted to paving, steps, bridge and the aisle inside the hall.
-  function heightAt(x, z) {
-    if (z >= 8 && z <= 20 && abs(x) < 2) return 0.76 * (1 - ((z - 14) / 6) ** 2);
-    if (z < 4 && abs(x) < 4) return clamp((3.97 - z) * 0.43, 0, 1.57);
-    if (max(abs(x + 13), abs(z - 1.2)) < 3.85 || max(abs(x - 14), abs(z - 2.5)) < 3.85) return 0.42;
-    return 0;
-  }
   const key = (a, b) => Number(keys.has(a) || keys.has(b));
   let strolling = false,
     clock = 0;
   function motion(dt, time) {
-    if (lock || guide.open) return;
+    if (detail || lock || guide.open || atlasUI.opened) return;
+    if (auto) {
+      if (auto(dt)) {
+        const n = destination;
+        destination = null;
+        auto = null;
+        current = n;
+        locate(n);
+        tip(atlasUI.name(n));
+      }
+      return;
+    }
     let f = sy + key('KeyW', 'ArrowUp') - key('KeyS', 'ArrowDown'),
       side = sx + key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft');
     if (!live || current === 4) {
@@ -523,18 +832,14 @@ export function start(available, settings) {
     const dx = (sin(a) * f + cos(a) * side) * amt,
       dz = (-cos(a) * f + sin(a) * side) * amt;
     if (dx || dz) {
-      if (walkable(c.x + dx, c.z)) c.x += dx;
-      if (walkable(c.x, c.z + dz)) c.z += dz;
+      const pieces = Math.max(1, Math.ceil(hypot(dx, dz) / 0.09));
+      for (let p = 0; p < pieces; p++) {
+        if (walkable(c.x + dx / pieces, c.z)) c.x += dx / pieces;
+        if (walkable(c.x, c.z + dz / pieces)) c.z += dz / pieces;
+      }
       if (!strolling) strolling = true;
       clock += dt * 9.4;
-      let next =
-        abs(c.x) < 4 && c.z < 0.55
-          ? 1
-          : c.x < -8.41 && c.z < 7.5
-            ? 2
-            : c.z > 7.6 && c.z < 21.3 && abs(c.x) > 2.2
-              ? 3
-              : 0;
+      const next = placeAt(c.x, c.z);
       if (active !== next) setActive(next);
     }
     if (strolling) {
@@ -571,27 +876,31 @@ export function start(available, settings) {
     lastFx = time;
     fx.clearRect(0, 0, w, h);
     const t = time * 0.001;
-    if (active === 1) altarEffects(fx, c, reduce ? 1 : t, !!live);
+    const darkness = live ? nightAmount : Number(night);
+    if (byView.has(active) || active === 11) {
+      if (active === 11) drawSeason(fx, c, t, season, darkness, reduce, active, !!live);
+      drawHallGifts(fx, c, active, gifts4[ids[active]] || 0, reduce ? 1 : t);
+      if (rites.active) rites.draw(fx, w, h, night, t);
+      return;
+    }
+    if (active !== 1) {
+      drawSeason(fx, c, t, season, darkness, reduce, active, !!live);
+      return;
+    }
+    altarEffects(fx, c, reduce ? 1 : t, !!live, darkness, coarse);
+    if (journey.active) journey.drawFigure(fx, w, h, night);
     if (reduce) return;
-    const golden = active === 1 || night;
+
     for (let [a, b, s, r] of dust) {
       if ((w < 700 || journey.active) && r > 57) break;
       let x =
         ((((a + 0.023 * t * s - 0.18 * c.yaw) % 1) + 1) % 1) * (w + 70) - 35 + 24 * sin(r + t * 0.51);
-      let y = ((((b + (golden ? -0.022 : 0.066) * t * s + 0.24 * c.pitch) % 1) + 1) % 1) * (h + 50) - 25;
-      if (!golden && active !== 4 && abs(x - w * 0.5) < w * 0.16 && s < 0.6) continue;
+      let y = ((((b + -0.022 * t * s + 0.24 * c.pitch) % 1) + 1) % 1) * (h + 50) - 25;
+
       fx.save();
       fx.translate(x, y);
       fx.globalAlpha = (0.44 + 0.27 * sin(t * 1.7 + r)) * s;
-      if (golden) {
-        fx.drawImage(mote, -8 * s, -8 * s, 16 * s, 16 * s);
-      } else {
-        fx.rotate(r + t * 0.77);
-        fx.fillStyle = s > 0.63 ? '#ffb4bf' : '#fff3d9';
-        fx.beginPath();
-        fx.ellipse(0, 0, 4.25 * s, 1.83 * s * abs(cos(r + t * 0.8)) + 0.36, 0.36, 0, 2 * PI);
-        fx.fill();
-      }
+      fx.drawImage(mote, -8 * s, -8 * s, 16 * s, 16 * s);
       fx.restore();
     }
   }
@@ -603,8 +912,23 @@ export function start(available, settings) {
     const realDt = clamp((time - prev) / 1000, 0, 1),
       dt = min(realDt, 0.06);
     prev = time;
-    if (!ready || document.hidden) return;
-    if (journey.active) journey.tick(c, realDt, !!live);
+    if (!ready || document.hidden || quiet.active) return;
+    if (rites.active) {
+      const v = current === 9 ? min(3, gifts4.kings || 0) : 0;
+      const yaw =
+        current === 9
+          ? Math.atan2(v < 2 ? -5.05 : 5.05, c.z - (v % 2 ? 35.75 : 40.25))
+          : views[current][3];
+      const gain = reduce ? 1 : min(1, dt * 7);
+      const settle = (now, goal) =>
+        Math.abs(now - goal) < 0.00035 ? goal : now + (goal - now) * gain;
+      c.yaw = settle(c.yaw, yaw);
+      c.pitch = settle(
+        c.pitch,
+        current === 11 ? 0.25 : current === 9 ? -0.04 : w / h < 0.9 ? -0.072 : -0.044
+      );
+      if (current === 9) c.fov = settle(c.fov, w / h < 0.9 ? 84 : 58);
+    } else if (journey.active) journey.tick(c, realDt, !!live);
     else motion(dt, time);
     floaters(time);
     const token = [
@@ -616,6 +940,7 @@ export function start(available, settings) {
       c.fov,
       c.shift,
       nightAmount,
+      c.seasonIndex,
       ...(live ? c.gifts : c.gifts.map(Math.ceil)),
     ].join('/');
     const changed = lastPos !== token;
@@ -634,8 +959,12 @@ export function start(available, settings) {
     } else if (changed) rotateCube();
   }
   async function fallback() {
+    if (detail) observe(false);
+    if (live && ready && !rites.active && !journey.active && current !== 4)
+      current = placeAt(c.x, c.z);
     live = null;
     real.style.opacity = 0;
+    stopWalking();
     const id = ++revision;
     try {
       const obj = await fetchCube(current, night);
@@ -656,7 +985,7 @@ export function start(available, settings) {
     }
   }
   async function init() {
-    locate(0);
+    locate(current);
     resize();
     setLabels();
     requestAnimationFrame(frame);
@@ -681,7 +1010,7 @@ export function start(available, settings) {
       fallback();
     });
     try {
-      const [lib, , bounce] = await Promise.all([
+      const [lib, , bounce, scan, lightData] = await Promise.all([
         import('./garden.js'),
         document.fonts.load('32px Temple', '大雄宝殿'),
         useBakedShading
@@ -690,13 +1019,25 @@ export function start(available, settings) {
               .then((b) => new Uint8Array(b))
               .catch(() => null)
           : null,
+        fetch('./icon.bin').then((r) => {
+          if (!r.ok) throw Error('Statue unavailable');
+          return r.arrayBuffer();
+        }),
+        useBakedShading
+          ? fetch('./light.bin')
+              .then((r) => (r.ok ? r.arrayBuffer() : null))
+              .then((b) => (b ? new Uint8Array(b) : null))
+              .catch(() => null)
+          : null,
+        document.fonts.load('32px Plaques', '弥勒殿'),
       ]);
-      const scene = lib.garden(real, gl, bounce);
+      const scene = lib.garden(real, gl, bounce, scan, lightData);
       scene.resize(w, h);
-      scene.render(c, 0, 0, true);
+      nightAmount = Number(night);
+      scene.render(c, 0, nightAmount, true);
       if (!scene.valid()) throw Error('3D renderer unavailable');
       live = scene;
-      locate(0);
+      locate(current);
       setLabels();
       real.style.opacity = 1;
       exitBoot();
@@ -705,5 +1046,27 @@ export function start(available, settings) {
       await fallback();
     }
   }
-  init();
+  if (params.get('start') === 'altar') {
+    launched = true;
+    current = 1;
+    c.gifts.splice(0, 4, 1, 3, 1, 0);
+    init();
+  } else if (ids.includes(params.get('start'))) {
+    current = ids.indexOf(params.get('start'));
+    launched = true;
+    init();
+  } else if (
+    params.get('start') === 'walk' ||
+    (params.get('view') === 'panorama' && !params.has('start'))
+  ) {
+    current = params.has('season') ? 0 : 7;
+    launched = true;
+    init();
+  } else {
+    soundWeather('clear');
+    quiet.show();
+    setLabels();
+    $('boot').hidden = true;
+    quiet.deepLink(params.get('start'));
+  }
 }

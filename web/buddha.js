@@ -1,12 +1,23 @@
 // Yunyin | A seated figure in dhyana. Coordinates run from the lotus base upward.
 import * as T from './three.module.js';
 
-export function buddha() {
+export function buddha(options = {}) {
+  return castGroup(options);
+}
+
+// The two studies use the very same local surfaces as the hall. Increase
+// tessellation before the final placement, never build the central image.
+export function disciple(side, { study = true } = {}) {
+  if (side !== 1 && side !== -1) throw RangeError('Disciple side must be -1 or 1');
+  return castGroup({ study }, side);
+}
+
+function castGroup({ attendants = false, backdrop = true, study = false, inspectFace }, solo = 0) {
   const group = new T.Group();
-  group.name = 'Sakyamuni';
+  group.name = solo ? (solo === 1 ? 'Elder disciple' : 'Young disciple') : 'Sakyamuni';
   const pi = Math.PI,
     tau = 2 * pi,
-    { sin, cos, pow, sqrt, abs, max } = Math;
+    { sin, cos, pow, sqrt, abs, min, max } = Math;
   const V = T.Vector3,
     parts = [],
     sides = [-1, 1];
@@ -19,9 +30,54 @@ export function buddha() {
       emissive: light,
       side: T.DoubleSide,
     });
-    const piece = { pos: [], col: [], idx: [], mat };
+    const piece = { pos: [], col: [], idx: [], mat, standing: [] };
     parts.push(piece);
     return piece;
+  }
+  // A field in cast coordinates follows the figure through every camera
+  // and lighting change. Export the large areas in vertex colour as well.
+  const hash = (n) => {
+    n = Math.imul(n ^ (n >>> 16), 0x7feb352d);
+    n = Math.imul(n ^ (n >>> 15), 0x846ca68b);
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+  };
+  const hermite = (t) => t * t * (3 - 2 * t);
+  function patinaField(x, y, z) {
+    const i = Math.floor(x),
+      j = Math.floor(y),
+      k = Math.floor(z);
+    const a = hermite(x - i),
+      b = hermite(y - j),
+      c = hermite(z - k);
+    const seed = i + 409 * j + 11527 * k;
+    const line = (n) => hash(n) * (1 - a) + hash(n + 1) * a;
+    const plane = (n) => line(n) * (1 - b) + line(n + 409) * b;
+    return plane(seed) * (1 - c) + plane(seed + 11527) * c;
+  }
+  function wearAt(x, y, z, base, skin, ny, nz) {
+    // Keep the centre of the countenance clear. Break up the margins
+    // beneath the curls, under the ears and inside the folds of the robe.
+    // Fade the protection at the collar to avoid a horizontal cut through
+    // the underside of the jaw when the head inclines.
+    const face = skin && y > 3.68 && abs(x) < 0.65;
+    const margin = face
+      ? clamp01(
+          1 - gauss(x, 0.425) * gauss(y - 4.223, 0.548) * 1.78 * hermite(clamp01((y - 3.68) / 0.097))
+        )
+      : 1;
+    const recess = clamp01((1 - base) * 1.43 - 0.23 * ny - 0.15 * nz);
+    const disciple = abs(x) > 1.78 && y > 3;
+    const cloth = disciple ? 0.28 : skin ? 0.81 : 0.91;
+    const f = patinaField(5 * x + 19, 6 * y, 5 * z);
+    const g = patinaField(21 * x, 23 * y + 3, 21 * z);
+    const h = patinaField(66 * x, 64 * y, 52 * z);
+    const layer = 0.39 * f + 0.35 * g + 0.26 * h + 0.129 * recess;
+    const bronze = hermite(clamp01((layer - 0.61) * 5.7));
+    const mottling = 0.032 + 0.17 * g + 0.07 * h + 0.1 * recess;
+    const abrade = 0.89 + 0.11 * gauss(y - 3.6, 0.31);
+    const scale = (0.249 + 0.751 * margin) * cloth * abrade;
+    const protect = skin && y < 3.61 ? 1 - 0.83 * gauss(x, 0.153) * gauss(y - 3.388, 0.16) : 1;
+    return clamp01((mottling + 0.618 * bronze) * scale * protect);
   }
   const metal = bronze(0x65472b, 24, 0x422306);
   const skin = bronze(0x5e4122, 33, 0x4f2c0a);
@@ -33,8 +89,8 @@ export function buddha() {
     G = [gold, 0xffcf69],
     D = [dark, 0x17171e],
     B = [patina, 0x875024],
-    R = [metal, 0xd99439],
-    A = [metal, 0xb9641a],
+    R = [metal, 0xedb853],
+    A = [metal, 0xd1953e],
     GH = [light, 0xffe9aa],
     TINT = [patina, 0x622d18];
 
@@ -139,7 +195,144 @@ export function buddha() {
     (w, n = 0.55) =>
     (t) =>
       w * pow(max(0.0001, sin(pi * t)), n);
-  const mirror = (s, pts) => pts.map(([x, y, z]) => [s * x, y, z]);
+
+  // The cheek, brow, upper and lower lids, nose and lips are one relief.
+  // Concentrate samples on the face, with coarser rings behind the ears.
+  const skull = [
+    [3.964, 0.094, 0.117, 0.202],
+    [3.978, 0.193, 0.264, 0.206],
+    [4.007, 0.295, 0.371, 0.185],
+    [4.062, 0.385, 0.457, 0.143],
+    [4.161, 0.461, 0.512, 0.092],
+    [4.296, 0.516, 0.549, 0.052],
+    [4.418, 0.552, 0.579, 0.026],
+    [4.557, 0.571, 0.59, 0.024],
+    [4.736, 0.573, 0.599, 0.016],
+    [4.886, 0.565, 0.592, 0.012],
+    [4.96, 0.548, 0.573, 0.015],
+    [5.08, 0.485, 0.493, 0.01],
+    [5.21, 0.3, 0.29, 0.007],
+    [5.28, 0.004, 0.004, 0.003],
+  ];
+  function onHead(y) {
+    let i = 0;
+    while (i < skull.length - 2 && skull[i + 1][0] < y) i++;
+    const a = skull[max(i - 1, 0)],
+      b = skull[i],
+      c = skull[i + 1],
+      d = skull[Math.min(skull.length - 1, i + 2)],
+      t = (y - b[0]) / (c[0] - b[0]);
+    const s = t * t * (3 - 2 * t);
+    return b.map(
+      (v, k) =>
+        v +
+        (c[k] - v) * s +
+        (1 - t) *
+          t *
+          (c[0] - b[0]) *
+          (((1 - t) * (c[k] - a[k])) / (c[0] - a[0]) - (t * (d[k] - b[k])) / (d[0] - b[0]))
+    );
+  }
+  const gauss = (x, d) => Math.exp(-((x / d) ** 2));
+  const clamp01 = (x) => max(0, min(1, x));
+  // Ease the transition to the surrounding bronze at both corners of a
+  // feature. The cubic is tangent to zero at the boundary and to x at k.
+  const easeEdge = (x, k) => (x < k ? (x * x * (2 * k - x)) / (k * k) : x);
+  const eyeStart = 0.084,
+    eyeEnd = 0.417;
+  const eyeAt = (w) => clamp01((w - eyeStart) / (eyeEnd - eyeStart));
+  const eyeLine = (t) =>
+    4.58 +
+    0.016 * t -
+    0.032 * sin(pi * t) -
+    0.007 * sin(tau * t) +
+    0.0034 * gauss(t - 0.81, 0.15) -
+    0.009 * gauss(t - 1, 0.098);
+  const browLine = (t) => 4.666 + 0.09 * (1 - (1 - 1.602 * t) ** 2) - 0.025 * t - 0.029 * t ** 4;
+  const browAt = (w) => clamp01((w - 0.041) / 0.407);
+  const seam = (t) => 4.194 + 0.004 * gauss(t - 0.321, 0.213) - 0.003 * gauss(t, 0.18) + 0.0165 * t ** 2;
+  const lipAt = (w) => clamp01((sqrt(w * w + 0.000064) - 0.008) / 0.205);
+  // The same arc guides the cheek plane and the tint where it turns
+  // under the alar wing. Let its lower end dissolve before the jaw.
+  const cheekTurn = (y) => 0.158 + 0.465 * (4.344 - y) + 0.011 * gauss(y - 4.265, 0.073);
+  function sculpt(x, y) {
+    const w = abs(x),
+      mid = w < 0.03 ? 0.015 + (w * w) / 0.06 : w;
+    // Reflect paired landmarks smoothly through the midsagittal plane.
+    const g = (a, b, c, d) => gauss((a === 0 ? w : mid) - a, c) * gauss(y - b, d);
+    const t = eyeAt(w),
+      e = eyeLine(t),
+      fold = y - e,
+      arch = browLine(browAt(0.022 + 0.979 * mid)),
+      orbit = gauss(mid - 0.223, 0.162),
+      almond = easeEdge(max(0, sin(t * pi)), 0.48);
+    const q = lipAt(w),
+      lip = y - seam(q),
+      border = easeEdge(max(0, 1 - q * q), 0.31),
+      bow = gauss(q - 0.345, 0.224),
+      h = 0.024 + 0.0055 * bow - 0.01 * q;
+    // Put the weight in the chin, under the corners of the mouth and over
+    // the cheekbone. The submalar hollow turns gently out towards the ear.
+    const jaw =
+      0.084 * g(0, 4.069, 0.222, 0.093) +
+      0.039 * g(0, 4.221, 0.261, 0.117) -
+      0.021 * g(0, 4.121, 0.132, 0.028) +
+      0.047 * g(0.315, 4.364, 0.198, 0.172) +
+      0.034 * g(0.32, 4.454, 0.143, 0.09) +
+      0.026 * g(0.137, 4.42, 0.098, 0.082) +
+      0.044 * g(0.281, 4.213, 0.19, 0.158) -
+      0.011 * g(0.41, 4.292, 0.113, 0.105) -
+      0.01 * g(0.209, 4.205, 0.04, 0.033) -
+      0.0089 * g(cheekTurn(y), 4.302, 0.052, 0.084) +
+      0.007 * g(cheekTurn(y) + 0.043, 4.303, 0.077, 0.103);
+    // The orbital roof projects over the gaze. Use a broad upper lid,
+    // a narrow turned edge and a softer return onto the infraorbital rim.
+    const eyes =
+      0.066 * g(0.209, arch + 0.033, 0.266, 0.097) +
+      0.02 * g(0.233, arch - 0.001, 0.215, 0.038) +
+      0.018 * g(0.062, 4.691, 0.113, 0.141) -
+      0.139 * g(0.227, 4.615, 0.208, 0.109) -
+      0.023 * g(0.119, 4.589, 0.063, 0.074) -
+      0.013 * g(0.407, 4.612, 0.078, 0.087) +
+      0.127 * g(0.236, 4.592, 0.157, 0.092) +
+      almond *
+        (0.011 * orbit * gauss(fold + 0.044, 0.04) +
+          0.031 * gauss(fold - 0.043, 0.059) -
+          0.019 * gauss(fold - 0.002, 0.016) -
+          0.008 * gauss(fold - 0.032 * almond - 0.042, 0.017) +
+          0.009 * gauss(fold + 0.026, 0.015) -
+          0.007 * gauss(fold + 0.065, 0.026));
+    // The long dorsal plane merges into the inner brows. Broader alae
+    // conceal the nostrils from the front but show their turn from below.
+    const width = 0.108 + 0.042 * gauss(y - 4.68, 0.093) + 0.012 * gauss(y - 4.375, 0.055);
+    const nosePlane =
+      (0.14 * gauss(y - 4.509, 0.194) + 0.052 * gauss(y - 4.393, 0.102)) * gauss(x, width) +
+      0.009 * g(0, 4.49, 0.065, 0.155) +
+      0.052 * g(0, 4.37, 0.083, 0.055) +
+      0.072 * g(0.115, 4.355, 0.054, 0.049) -
+      0.009 * g(0.077, 4.367, 0.025, 0.041) -
+      0.026 * g(0.089, 4.326, 0.037, 0.023) +
+      0.029 * g(0, 4.32, 0.051, 0.031) -
+      0.008 * g(0.166, 4.357, 0.033, 0.045) -
+      0.011 * g(0, 4.292, 0.142, 0.026) +
+      0.008 * g(0.037, 4.267, 0.025, 0.037) -
+      0.004 * g(0, 4.268, 0.023, 0.034);
+    const lips =
+      border *
+      (0.033 * gauss(lip - h, 0.033) +
+        0.041 * gauss(lip + 0.029, 0.031) +
+        0.008 * bow * gauss(lip - 0.032, 0.022) -
+        0.014 * gauss(lip, 0.013));
+    return jaw + eyes + nosePlane + lips;
+  }
+  function front(x, y) {
+    const [, w, d, z] = onHead(y);
+    return z + d * sqrt(max(0, 1 - (x / w) ** 2)) + sculpt(x, y);
+  }
+  if (solo) {
+    standing(solo);
+    return finish();
+  }
 
   // Lotus throne with chased rims and two rows of cupped petals.
   body(
@@ -203,701 +396,1527 @@ export function buddha() {
   }
   circ(B, 0.51, 1.952, 1.544, 0.097, 54);
   circ(B, 0.786, 1.858, 1.485, 0.103, 54);
-  // Crossed legs and cascading silk over the front of the seat.
-  body(
-    R,
-    [
-      [0.99, 0.4, 0.4],
-      [1, 1.48, 1.13, 0, 0.45],
-      [1.095, 1.81, 1.38, 0, 0.7],
-      [1.24, 1.955, 1.4, 0, 0.95],
-      [1.45, 1.95, 1.29, -0.02, 1],
-      [1.64, 1.69, 1.17, -0.035, 1.05],
-      [1.79, 1.4, 1.0, -0.045, 0.95],
-      [1.91, 1.08, 0.84, -0.12, 0.83],
-      [2.0, 0.68, 0.58, -0.13, 0.55],
-    ],
-    48,
-    2,
-    ([x, y, z, c], a, v) => {
-      const f = sin(v * pi),
-        t = sin(5 * abs(sin(a)) + 11 * v) * 0.006 * f;
-      return [x + t * sin(a), y + 0.085 * f * Math.abs(sin(a)), z + t * cos(a), c + t * 5];
-    }
-  );
-  for (const s of sides) {
-    oval(R, s * 1.4, 1.47, 0.245, 0.563, 0.363, 0.67, 20, 10, -s * 0.12);
-    const folds = [
-      [
-        [0, 1.127, 1.4],
-        [0.38, 1.095, 1.345],
-        [0.79, 1.121, 1.21],
-        [1.189, 1.16, 1.063],
-        [1.5, 1.278, 0.916],
-        [1.77, 1.384, 0.679],
-        [1.91, 1.519, 0.464],
-      ],
-      [
-        [0, 1.24, 1.405],
-        [0.36, 1.19, 1.38],
-        [0.83, 1.212, 1.266],
-        [1.19, 1.248, 1.125],
-        [1.59, 1.358, 0.833],
-        [1.8, 1.496, 0.716],
-        [1.888, 1.607, 0.497],
-      ],
-      [
-        [0.015, 1.355, 1.334],
-        [0.36, 1.31, 1.334],
-        [0.77, 1.291, 1.28],
-        [1.2, 1.339, 1.122],
-        [1.46, 1.401, 0.955],
-        [1.74, 1.55, 0.717],
-        [1.82, 1.652, 0.521],
-      ],
+  // Crossed legs. The drapery is cast directly into the outer surface.
+  // A hanging fold has a narrow hollow beneath a broad, rolled upper lip.
+  const hollow = (x, w) => Math.exp(-((x / w) ** 2));
+  const pleat = (x, w) => hollow(x, w) - 0.88 * hollow(x + 0.92 * w, 0.49 * w);
+  const blend = (a, b, t) => a + (b - a) * t;
+  const ease = (p) => {
+    const t = min(1, max(0, p));
+    return t * t * (3 - 2 * t);
+  };
+  // Interpolate the hand-shaped profiles with a single Catmull–Rom basis.
+  // The same profile guides the cloth and relief, including at the folded edges.
+  function section(rows, t) {
+    const last = rows.length - 1;
+    const f = min(last, max(0, t * last));
+    const j = min(last - 1, Math.floor(f));
+    const u = f - j;
+    return rows[j].map((b, i) => {
+      const a = rows[max(0, j - 1)][i],
+        c = rows[j + 1][i],
+        d = rows[min(last, j + 2)][i];
+      return b + 0.5 * u * (c - a + u * (2 * a - 5 * b + 4 * c - d + u * (3 * (b - c) + d - a)));
+    });
+  }
+  // surface() walks along each ring before it advances down the fabric.
+  function fabricRings(rows) {
+    let previous, ring;
+    return (t) => {
+      if (t !== previous) {
+        previous = t;
+        ring = section(rows, t);
+      }
+      return ring;
+    };
+  }
+  const skirt = fabricRings([
+    [0.985, 1.42, 1.1, 0.45],
+    [1.05, 1.8, 1.352, 0.78],
+    [1.16, 1.939, 1.404, 0.93],
+    [1.33, 1.98, 1.42, 1],
+    [1.48, 1.921, 1.376, 1],
+    [1.624, 1.797, 1.322, 0.96],
+    [1.763, 1.642, 1.202, 0.84],
+    [1.837, 1.394, 1.034, 0.69],
+    [1.87, 1.214, 0.65, 0.71],
+    [1.89, 0.79, 0.34, 0.54],
+  ]);
+  surface(R, 112, 65, (u, t) => {
+    const a = tau * u,
+      f = max(0, cos(a)),
+      q = sin(a),
+      k = abs(q);
+    const [y, r, d, l] = skirt(t);
+    const s = ease(t * 7) * ease(6 * (1 - t));
+    // Two fabric-covered shins overlap in front. The lower one recedes
+    // beneath the upper one along a diagonal running across the entire lap.
+    const cross = 0.504 - 0.14 * q + 0.144 * q * q;
+    const under = 0.339 + 0.144 * q + 0.121 * q * q;
+    const spread = 0.053 * q * q;
+    const folds =
+      0.032 * pleat(t - 0.132 - 0.098 * q * q + 0.052 * q, 0.052) +
+      0.048 * pleat(t - 0.234 - 0.199 * q * q, 0.059) * (1 - 0.3 * k) +
+      (0.073 * pleat(t - under, 0.086) + 0.031 * pleat(t - under - 0.088, 0.066)) *
+        ease((cross - under - 0.04) * 7) +
+      0.078 * pleat(t - cross, 0.091) +
+      0.046 * pleat(t - cross - 0.116 + spread, 0.08) +
+      0.023 * pleat(t - cross - 0.225 + spread, 0.047);
+    const bump = folds * ease(f * 1.55) * s;
+    const bed = hollow(t - 0.742, 0.151) * hollow(q, 0.289);
+    return [
+      q * (r + bump),
+      y + s * (0.019 * k * k - 0.011 * q + 0.023 * f + bump * 0.394) + 0.014 * bed,
+      cos(a) * (d - 0.053 + 0.282 * q * q + bump) + 0.08 * s + 0.065 * f * hollow(t - 0.646, 0.113),
+      l * (0.93 + 3.65 * bump - 0.16 * hollow(t - 0.676, 0.096) * f - 0.31 * bed),
     ];
-    folds.forEach((p, i) =>
-      pipe(
-        i === 0 ? G : R,
-        mirror(s, p),
-        (t) => (i === 0 ? 0.028 * (1 - t ** 5) : 0.036 * (1 - t ** 5)),
-        22,
-        6
-      )
-    );
-  }
-  for (let i = 0; i < 2; i++) {
-    const s = i === 0 ? 1 : -1,
-      h = i * 0.095;
-    pipe(
-      R,
-      mirror(s, [
-        [-1.64, 1.51, 0.76],
-        [-1.12, 1.546, 1.084],
-        [-0.41, 1.592 + h * 0.35, 1.136 + h * 0.7],
-        [0.17, 1.678 + h, 0.987 + h * 1.3],
-        [0.87, 1.825, 0.57],
-        [1.35, 1.75, 0.32],
-      ]),
-      (t) => 0.043 + 0.194 * pow(sin(t * pi), 0.44),
-      24,
-      12,
-      0.85
-    );
-    for (let k = -1; k < 2; k++) {
-      pipe(
-        k === 1 ? G : R,
-        mirror(s, [
-          [-1.61, 1.47, 0.71],
-          [-1.13, 1.555 + k * 0.072, 1.258],
-          [-0.53, 1.58 + k * 0.085 + h * 0.31, 1.343 + h * 0.56],
-          [-0.19, 1.62 + k * 0.082 + h * 0.61, 1.312 + 0.98 * h],
-          [0.22, 1.695 + k * 0.074 + h, 1.16 + h * 1.41],
-          [0.76, 1.82 + k * 0.065, 0.923],
-          [1.28, 1.79, 0.6],
-        ]),
-        taper(0.024),
-        24,
-        5
-      );
-    }
-  }
-  // Torso, neck and robe.
+  });
+
+  const chestStart = skin.pos.length,
+    chestRings = 68,
+    chestSteps = 7;
+  // Three curved neck lines and the slight hollow between the clavicles.
   body(
     S,
     [
       [1.66, 0.92, 0.59, -0.13, 0.67],
-      [2.14, 0.846, 0.66, -0.102, 0.83],
-      [2.42, 0.858, 0.686, -0.104, 1],
-      [2.7, 0.875, 0.63, -0.126, 0.9],
+      [2.34, 0.846, 0.66, -0.102, 0.83],
+      [2.85, 0.875, 0.63, -0.126, 0.9],
       [3.05, 0.921, 0.67, -0.139, 0.88],
       [3.28, 0.975, 0.654, -0.131, 1],
       [3.48, 0.977, 0.562, -0.16, 0.99],
       [3.595, 0.886, 0.49, -0.16, 0.961],
       [3.694, 0.597, 0.429, -0.13, 0.845],
-      [3.772, 0.374, 0.347, -0.041, 0.8],
-      [3.99, 0.337, 0.329, 0.012, 0.64],
+      [3.744, 0.435, 0.358, -0.064, 0.84],
+      [3.791, 0.37, 0.345, -0.025, 0.91],
+      [3.849, 0.364, 0.337, 0.007, 0.816],
+      [3.909, 0.373, 0.338, 0.019, 0.602],
+      [3.99, 0.367, 0.335, 0.012, 0.51],
       [4.24, 0.376, 0.31, 0.012, 0.5],
     ],
-    36
+    chestRings,
+    chestSteps,
+    ([x, y, z, a], ang) => {
+      const f = max(0, cos(ang)),
+        k = abs(x);
+      const h = y - 0.087 * (1 - f);
+      let cut = 0;
+      for (let i = 0; i < 3; i++) cut += hollow(h - 3.77 - 0.066 * i, 0.014);
+      const clavicle =
+        0.011 * pleat(y - 3.537 - 0.14 * k, 0.067) * hollow(k - 0.235, 0.22) -
+        0.019 * hollow(k, 0.128) * hollow(y - 3.608, 0.075) +
+        0.015 * hollow(k - 0.33, 0.24) * hollow(y - 3.244, 0.22);
+      return [x, y, z + f * (clavicle - 0.012 * cut), a * (1 - 0.427 * f * cut)];
+    }
   );
-  for (let j = 0; j < 3; j++) {
-    const y = 3.81 + j * 0.071;
-    pipe(
-      S,
-      [
-        [-0.337, y + 0.067, 0.02],
-        [-0.234, y + 0.002, 0.236],
-        [0, y - 0.027, 0.308 + 0.012 * j],
-        [0.234, y + 0.002, 0.236],
-        [0.337, y + 0.067, 0.02],
-      ],
-      taper(0.022, 0.24),
-      18,
-      6
-    );
-  }
-  body(
-    A,
-    [
-      [1.57, 1.24, 0.807, -0.1, 0.63],
-      [2.04, 0.975, 0.771, -0.068, 0.99],
-      [2.33, 0.988, 0.777, -0.086, 1],
-      [2.622, 0.96, 0.757, -0.103, 0.96],
-      [2.825, 0.969, 0.739, -0.111, 1],
-      [2.93, 0.963, 0.72, -0.113, 0.74],
-      [3.01, 0.925, 0.684, -0.148, 0.94],
-      [3.027, 0.892, 0.656, -0.147, 0.82],
-    ],
-    36,
-    2,
-    ([x, y, z, a], theta, v) => [x, y + pow(v, 3) * (0.173 * sin(theta) - 0.109 * cos(theta)), z, a]
-  );
-  for (let i = 0; i < 5; i++) {
-    const y = 2.24 + i * 0.15;
-    pipe(
-      i === 4 ? G : R,
-      [
-        [-0.92, y + 0.075, 0.115],
-        [-0.656, y, 0.482],
-        [-0.261, y - 0.011, 0.659 - 0.013 * i],
-        [0.19, y + 0.042, 0.687 - 0.019 * i],
-        [0.593, y + 0.175, 0.49],
-        [0.915, y + 0.306, 0.054],
-      ],
-      taper(0.038),
-      22,
-      6
-    );
-  }
-  for (const s of sides) {
-    const mp = (pts) => mirror(s, pts);
-    // Sleeves sag naturally from the elbows.
-    const armPath = mp([
-      [0.698, 3.474, -0.14],
-      [0.986, 3.318, -0.126],
-      [1.118, 2.97, -0.094],
-      [1.197, 2.576, 0.01],
-      [1.238, 2.257, 0.14],
-      [1.126, 2.04, 0.415],
-      [0.883, 1.967, 0.659],
-      [0.567, 1.973, 0.86],
-    ]);
-    pipe(R, armPath, (t) => 0.228 + 0.174 * sin(t * pi) + 0.062 * cos(t * pi), 32, 18, 1.04);
-    oval(R, 0.866 * s, 3.347, -0.135, 0.426, 0.345, 0.494, 18, 10, -s * 0.427);
-    body(
-      R,
-      [
-        [1.48, 0.034, 0.034, 0.513, 0.59, s * 1.23],
-        [1.58, 0.252, 0.364, 0.43, 0.86, s * 1.186],
-        [1.8, 0.404, 0.502, 0.347, 0.94, s * 1.133],
-        [2.033, 0.433, 0.54, 0.259, 1, s * 1.129],
-        [2.33, 0.387, 0.49, 0.13, 0.945, s * 1.22],
-        [2.58, 0.354, 0.436, 0.01, 0.9, s * 1.195],
-        [2.86, 0.276, 0.36, -0.098, 0.95, s * 1.14],
-      ],
-      20,
-      2
-    );
-    // Folded kasaya draped over both shoulders.
-    const cape = (u, t) => {
-      const inner = 0.375 + 0.31 * sin(t * pi * 0.93) - 0.096 * t,
-        w = 0.52 + 0.21 * sin(t * pi);
-      const x = inner + w * u,
-        y = 3.742 - 1.878 * t - 0.143 * u * u;
-      const r = 0.32 + 0.438 * sin(pow(t, 0.68) * pi * 0.824);
-      const z =
-        r -
-        0.331 * u +
-        0.137 * sin(u * pi) +
-        0.032 * sin(6 * pi * u + 0.7 * sin(pi * t)) -
-        0.51 * pow(1 - t, 27);
-      return [x * s, y, z, 0.874 + 0.148 * sin(6 * pi * u + 0.7 * sin(pi * t)) - 0.13 * u];
-    };
-    surface(R, 16, 21, cape, false);
-    for (const e of [0, 0.105, 0.753]) {
-      const b = Array.from({ length: 22 }, (_, i) => cape(e, i / 21).slice(0, 3));
-      pipe(e === 0.105 ? A : G, b, e === 0 ? 0.042 : 0.018, 25, 6);
-    }
-    for (let j = 0; j < 4; j++) {
-      const h = 0.164 * j;
-      pipe(
-        j === 0 ? G : R,
-        mp([
-          [1.372, 2.618 - h, 0.06],
-          [1.545, 2.513 - h, 0.242 + h * 0.39],
-          [1.515, 2.42 - h, 0.381 + h * 0.34],
-          [1.36, 2.37 - h, 0.557 + h * 0.5],
-          [1.047, 2.41 - h, 0.587 + h * 0.49],
-          [0.74, 2.64 - h, 0.471],
-        ]),
-        taper(0.045, 0.86),
-        20,
-        6
-      );
-    }
-    for (let j = 0; j < 3; j++) {
-      const t = j * 0.097;
-      pipe(
-        j === 0 ? G : A,
-        mp([
-          [0.702 + t, 2.22, 0.623],
-          [0.689 + t, 2.143, 0.865 - t * 0.42],
-          [0.712 + t, 1.97, 1.037 - t * 0.55],
-          [0.745 + t, 1.74, 0.939 - t * 0.21],
-          [0.727 + t, 1.592, 0.848],
-          [0.65 + t, 1.54, 0.684],
-        ]),
-        taper(0.04),
-        16,
-        6
-      );
-    }
-  }
-  // Nested hands, palms up. Thumbs touch over the centre.
-  for (const s of sides) {
-    const mp = (pts) => mirror(s, pts),
-      y = s === 1 ? 1.999 : 2.152;
-    pipe(
-      S,
-      mp([
-        [0.799, 1.979, 0.76],
-        [0.618, 2.005, 0.906],
-        [0.434, y, 1.017],
-        [0.292, y, 1.062],
-        [0.103, y + 0.012, 1.089],
-      ]),
-      (t) => 0.136 - 0.06 * t + 0.016 * cos(t * 2 * pi),
-      16,
-      10,
-      1.1
-    );
-    oval(S, s * 0.304, y, 1.093, 0.259, 0.089, 0.166, 18, 9, -s * 0.065);
-    for (let i = 0; i < 4; i++) {
-      const z = 1.224 - i * 0.082,
-        h = i * 0.01;
-      pipe(
-        S,
-        mp([
-          [0.301, y - 0.01 + h, z - 0.024],
-          [0.141, y - 0.017 + h, z],
-          [0.019, y - 0.022 + h, z + 0.018],
-          [-0.093, y - 0.014 + h, z + 0.033],
-          [-0.203 - i * 0.015, y + 0.007 + h, z + 0.021],
-          [-0.24 - i * 0.012, y + 0.014 + h, z + 0.014],
-        ]),
-        (t) => 0.046 * pow(1 - t ** 8, 0.45),
-        14,
-        7
-      );
-    }
-    pipe(
-      S,
-      mp([
-        [0.405, y + 0.034, 1.043],
-        [0.29, y + 0.093, 1.096],
-        [0.192, 2.266, 1.139],
-        [0.094, 2.303, 1.145],
-        [0.041, 2.316, 1.147],
-        [-0.005, 2.31, 1.148],
-      ]),
-      (t) => (0.06 + 0.014 * cos(pi * t)) * pow(1 - t ** 8, 0.4),
-      14,
-      8
-    );
-  }
-  // A quiet, rounded face. The orbital sockets, cheeks, chin and nose are a single
-  // continuous surface so the gilding follows the facial anatomy in raking light.
-  const skull = [
-    [4.001, 0.005, 0.006, 0.286],
-    [4.032, 0.166, 0.228, 0.257],
-    [4.093, 0.279, 0.338, 0.198],
-    [4.17, 0.37, 0.407, 0.156],
-    [4.26, 0.446, 0.466, 0.123],
-    [4.37, 0.504, 0.511, 0.102],
-    [4.48, 0.54, 0.531, 0.082],
-    [4.57, 0.557, 0.548, 0.067],
-    [4.675, 0.563, 0.568, 0.057],
-    [4.8, 0.56, 0.579, 0.048],
-    [4.95, 0.554, 0.569, 0.043],
-    [5.09, 0.52, 0.547, 0.039],
-    [5.24, 0.427, 0.466, 0.037],
-    [5.373, 0.253, 0.273, 0.033],
-    [5.421, 0.01, 0.01, 0.03],
-  ];
-  function onHead(y) {
-    let i = 0;
-    while (i < skull.length - 2 && skull[i + 1][0] < y) i++;
-    const a = skull[max(i - 1, 0)],
-      b = skull[i],
-      c = skull[i + 1],
-      d = skull[Math.min(skull.length - 1, i + 2)],
-      t = (y - b[0]) / (c[0] - b[0]);
-    const s = t * t * (3 - 2 * t);
-    return b.map(
-      (v, k) =>
-        v +
-        (c[k] - v) * s +
-        (1 - t) *
-          t *
-          (c[0] - b[0]) *
-          (((1 - t) * (c[k] - a[k])) / (c[0] - a[0]) - (t * (d[k] - b[k])) / (d[0] - b[0]))
-    );
-  }
-  function sculpt(x, y) {
-    const w = abs(x);
-    const bulge = (a, b, c, d) => Math.exp(-(((w - a) / c) ** 2 + ((y - b) / d) ** 2));
-    return (
-      0.051 * bulge(0.288, 4.416, 0.153, 0.124) +
-      0.047 * bulge(0, 4.255, 0.25, 0.155) +
-      0.057 * bulge(0, 4.087, 0.172, 0.071) -
-      0.011 * bulge(0, 4.156, 0.12, 0.026) -
-      0.027 * bulge(0.21, 4.586, 0.157, 0.103) +
-      0.037 * bulge(0.198, 4.688, 0.197, 0.065) +
-      0.115 * bulge(0, 4.512, 0.071, 0.196) +
-      0.114 * bulge(0, 4.386, 0.073, 0.051) +
-      0.076 * bulge(0.079, 4.364, 0.047, 0.043) +
-      0.014 * bulge(0.031, 4.307, 0.019, 0.045)
-    );
-  }
-  function front(x, y) {
-    const [, w, d, z] = onHead(y);
-    return z + d * sqrt(max(0, 1 - (x / w) ** 2)) + sculpt(x, y);
-  }
-  surface(S, 88, 64, (u, v) => {
-    const y = 4.001 + v * 1.42,
-      [, w, d, z] = onHead(y);
-    const a = tau * u,
-      x = w * sin(a);
-    const q = z + d * cos(a) + (cos(a) > 0 ? sculpt(x, y) : 0);
-    const shade =
-      cos(a) > 0
-        ? 0.99 -
-          0.128 * Math.exp(-(((abs(x) - 0.216) / 0.174) ** 2 + ((y - 4.58) / 0.044) ** 2)) -
-          0.28 * Math.exp(-(((y - 4.329) / 0.019) ** 2 + (x / 0.126) ** 2))
-        : 0.91;
-    return [x, y, q, shade - 0.23 * Math.exp(-(((y - 4.0) / 0.058) ** 2))];
-  });
-  for (const s of sides) {
-    const mp = (pts) => mirror(s, pts);
-    // Ears and elongated lobes.
-    body(
-      S,
-      [
-        [3.907, 0.008, 0.01, 0.084, 0.85, s * 0.545],
-        [3.946, 0.077, 0.06, 0.085, 0.91, s * 0.542],
-        [4.058, 0.089, 0.081, 0.091, 1, s * 0.559],
-        [4.202, 0.067, 0.073, 0.081, 0.91, s * 0.574],
-        [4.34, 0.086, 0.087, 0.041, 0.98, s * 0.598],
-        [4.474, 0.107, 0.079, 0.022, 0.95, s * 0.619],
-        [4.59, 0.088, 0.069, 0.009, 0.88, s * 0.617],
-        [4.632, 0.014, 0.018, 0.017, 0.97, s * 0.61],
-      ],
-      14,
-      2
-    );
-    oval(B, 0.607 * s, 4.42, 0.096, 0.068, 0.137, 0.021, 12, 8, -s * 0.18);
-    pipe(
-      S,
-      mp([
-        [0.535, 4.544, 0.111],
-        [0.619, 4.599, 0.081],
-        [0.701, 4.552, 0.074],
-        [0.695, 4.452, 0.088],
-        [0.637, 4.315, 0.126],
-        [0.6, 4.205, 0.148],
-        [0.569, 4.031, 0.164],
-        [0.533, 4.001, 0.157],
-        [0.512, 4.059, 0.151],
-      ]),
-      taper(0.028, 0.25),
-      24,
-      6
-    );
-    pipe(
-      S,
-      mp([
-        [0.631, 4.528, 0.113],
-        [0.597, 4.451, 0.119],
-        [0.618, 4.405, 0.121],
-        [0.569, 4.312, 0.134],
-        [0.571, 4.232, 0.145],
-      ]),
-      taper(0.024),
-      16,
-      6
-    );
 
-    // Closed eyelids and the calligraphic bronze inlay of the eyebrows.
-    const eye = (t, h = 0) => {
-      const x = 0.085 + 0.312 * t,
-        y = 4.548 + 0.029 * t - 0.027 * sin(pi * t) + h;
-      return [s * x, y, front(x, y)];
+  // The raised Buddhist wan follows the actual chest sections. Each arm
+  // turns left as seen from the nave. Keep the return strokes in relief.
+  const chestDepth = (x, y) => {
+    const row = (k) => {
+      const i = chestStart + k * chestRings * 3;
+      const a = skin.pos[i + 3],
+        b = skin.pos[i + 6];
+      const j = i + (abs(x) > b ? 6 : abs(x) > a ? 3 : 0);
+      const t = (abs(x) - skin.pos[j]) / (skin.pos[j + 3] - skin.pos[j]);
+      return [skin.pos[i + 1], blend(skin.pos[j + 2], skin.pos[j + 5], t)];
     };
-    surface(
-      S,
-      22,
-      7,
-      (t, v) => {
-        const p = eye(t, (v - 0.205) * 0.112 * pow(sin(t * pi), 0.59));
-        return [
-          p[0],
-          p[1],
-          p[2] + 0.039 * pow(sin(pi * t), 0.74) * sin(pi * (0.165 + 0.83 * v)),
-          0.85 + 0.19 * v,
-        ];
-      },
-      false
-    );
-    function traced(mat, fn, size, flat = 1) {
-      const pts = Array.from({ length: 15 }, (_, j) => fn(j / 14));
-      pipe(mat, pts, taper(size, 0.48), 22, 6, flat);
+    let i = 4 * chestSteps,
+      p = row(i);
+    while (i < 7 * chestSteps) {
+      const q = row(++i);
+      if (y <= q[0]) return blend(p[1], q[1], (y - p[0]) / (q[0] - p[0]));
+      p = q;
     }
-    traced(
-      [dark, 0x502b1c],
-      (t) => {
-        const [x, y, z] = eye(t);
-        return [x, y, z + 0.038 * pow(sin(t * pi), 0.74) + 0.002];
-      },
-      0.0098,
-      0.75
-    );
-    traced(
-      S,
-      (t) => {
-        const [x, y, z] = eye(t, -0.026 * pow(sin(pi * t), 0.76));
-        return [x, y, z + 0.007];
-      },
-      0.011
-    );
-    traced(
-      [patina, 0x965022],
-      (t) => {
-        const [x, y, z] = eye(t, 0.077 * pow(sin(pi * t), 0.61));
-        return [x, y, z + 0.003];
-      },
-      0.0055
-    );
-    traced(
-      [dark, 0x412717],
-      (t) => {
-        const x = 0.052 + 0.397 * t,
-          y = 4.662 + 0.071 * sin(t * pi * 0.98) + 0.009 * t;
-        return [s * x, y, front(x, y) + 0.003];
-      },
-      0.017,
-      0.42
-    );
-    traced(
-      [patina, 0x64321c],
-      (t) => {
-        const x = 0.034 + 0.069 * t,
-          y = 4.338 + 0.009 * sin(t * pi) + 0.001 * t;
-        return [s * x, y, front(x, y) + 0.005];
-      },
-      0.0085,
-      0.56
-    );
-  }
-  const mouth = (t, v) => {
-    const x = 0.149 * (t * 2 - 1),
-      h = abs(t * 2 - 1),
-      arc = sin(pi * t);
-    const y =
-      4.233 +
-      0.025 * h * h +
-      0.002 * cos(4 * t * pi) +
-      v * arc * (v < 0 ? 0.035 : 0.025 + 0.013 * sin(h * 5));
-    return [x, y, front(x, y) + arc * (0.027 + 0.014 * sin(pi * abs(v)) - 0.025 * v * v) + 0.002];
+    return p[1];
   };
-  surface([metal, 0xd47d42], 26, 8, (t, v) => mouth(t, 2 * v - 1), false);
-  pipe(
-    [patina, 0x6b2d1e],
-    Array.from({ length: 17 }, (_, i) => mouth(i / 16, 0)),
-    taper(0.0068, 0.33),
-    24,
-    6
-  );
-  oval(G, 0, 4.766, front(0, 4.766), 0.041, 0.041, 0.018);
-  oval(GH, 0, 4.766, front(0, 4.766) + 0.01, 0.029, 0.029, 0.018);
-  // Dark bronze snail curls and ushnisha.
-  function cap(t, a) {
-    const f = t * pi * 0.5,
-      x = 0.59 * cos(f) * sin(a),
-      z = 0.046 + 0.603 * cos(f) * cos(a);
-    const h = 4.765 + 0.206 * cos(a) - 0.041 * pow(max(0, cos(a)), 48);
-    return [x, h + (5.504 - h) * sin(f), z];
-  }
-  surface(D, 32, 10, (u, v) => cap(v, tau * u));
-  for (let j = 0; j < 7; j++) {
-    const t = j / 7,
-      n = Math.round(26 * cos(t * pi * 0.5)),
-      r = 0.078 - j * 0.001;
-    for (let i = 0; i < n; i++) {
-      const a = ((i + 0.5 * (j % 2)) / n) * tau;
-      const [x, y, z] = cap(t, a);
-      const tuft = [dark, (j + i) % 3 === 0 ? 0x34323a : 0x29272c];
-      oval(tuft, x, y, z, r, 0.079, r, 7, 5);
+  for (let j = 0; j < 4; j++) {
+    const a = (j * pi) / 2;
+    for (const leg of [false, true]) {
+      surface(
+        [patina, 0xd99339],
+        7,
+        5,
+        (u, v) => {
+          const w = (u - 0.5) * 0.024,
+            r = 0.092;
+          const p = leg ? -v * (r + 0.012) : w,
+            q = leg ? r + w : v * r;
+          const x = p * cos(a) - q * sin(a),
+            y = 3.388 + p * sin(a) + q * cos(a);
+          const bevel = Math.min(1, 4 * u, 4 * (1 - u), leg ? 6 * (1 - v) : 1);
+          return [x, y, chestDepth(x, y) + 0.0018 + 0.0035 * bevel, 0.95 + 0.28 * bevel];
+        },
+        false
+      );
     }
   }
-  oval(D, 0, 5.468, -0.003, 0.285, 0.257, 0.279, 18, 10);
-  for (let j = 0; j < 3; j++) {
-    const n = [13, 10, 6][j],
-      r = [0.233, 0.167, 0.09][j];
-    for (let i = 0; i < n; i++) {
-      const a = ((i + 0.5 * j) / n) * tau;
-      oval([dark, 0x2c2825], r * sin(a), 5.531 + 0.079 * j, r * cos(a), 0.071, 0.077, 0.071, 7, 5);
-    }
-  }
-  oval(G, 0, 5.727, 0, 0.073, 0.07, 0.073, 14, 8);
-  // The openwork aureole is a separate shallow relief, with a second rose
-  // containing the radial rays of the head nimbus.
-  function ring(mat, y, z, w, h, r, n = 64, m = 5) {
-    surface(mat, n, m, (u, v) => [
-      sin(tau * u) * (w + r * cos(tau * v)),
-      y + cos(tau * u) * (h + r * cos(tau * v)),
-      z + r * sin(tau * v),
-    ]);
-  }
-  ring(B, 3.02, -1.03, 2.123, 2.31, 0.111);
-  ring(G, 3.02, -0.953, 2.07, 2.265, 0.037);
-  ring(GH, 3.02, -0.972, 2.208, 2.38, 0.023);
-  ring(G, 3.02, -1.038, 1.909, 2.133, 0.034);
-  for (let j = 0; j < 36; j++) {
-    const a = (tau * j) / 36;
-    const scale = j % 2 === 0 ? 0.319 : 0.218;
-    surface(
-      G,
-      4,
-      8,
-      (u, t) => {
-        const b = 2 * u - 1,
-          l = sin(pi * t),
-          f = pow(l, 0.71) * (1.14 - 0.52 * t);
-        const d = a + 0.079 * b * f + 0.027 * sin(2 * pi * t) * l;
-        const r = (0.169 + scale) * t;
-        return [
-          (2.034 + r) * sin(d),
-          3.02 + (2.219 + r) * cos(d),
-          -1.025 + 0.223 * (1 - abs(b)) * f,
-          0.48 + 0.65 * f * (1 - abs(b)) + 0.57 * t,
-        ];
-      },
-      false
-    );
-    surface(
-      R,
-      4,
-      4,
-      (u, t) => {
-        const d = a + tau / 72 + 0.088 * sin(t * pi) * (2 * u - 1);
-        return [
-          (1.905 + 0.19 * t) * sin(d),
-          3.02 + (2.126 + 0.164 * t) * cos(d),
-          -1.042 + 0.092 * sin(pi * t) * sin(pi * u),
-        ];
-      },
-      false
-    );
-    oval(GH, 2.126 * sin(a), 3.02 + 2.314 * cos(a), -0.923, 0.048, 0.048, 0.048, 6, 4);
-  }
-  oval([patina, 0x8e4821], 0, 4.428, -0.745, 1.087, 1.087, 0.077, 48, 8);
-  for (const [r, w, mat] of [
-    [0.781, 0.024, G],
-    [1.059, 0.039, GH],
-    [1.129, 0.018, G],
-    [1.263, 0.031, G],
-  ]) {
-    ring(mat, 4.428, -0.692, r, r, w, 48);
-  }
-  for (let i = 0; i < 44; i++) {
-    const a = (i * tau) / 44;
-    surface(
-      i % 2 ? R : G,
-      4,
-      3,
-      (u, t) => {
-        const b = u * 2 - 1,
-          d = a + b * 0.066 * (1.01 - 0.5 * t),
-          r = 0.648 + 0.425 * t;
-        return [
-          r * sin(d),
-          4.428 + r * cos(d),
-          -0.663 + 0.048 * (1 - abs(b)),
-          0.41 + 0.54 * t + 0.259 * (1 - abs(b)),
-        ];
-      },
-      false
-    );
-    surface(
-      i % 2 ? G : GH,
-      4,
-      4,
-      (u, t) => {
-        const d = a + 0.071 * (2 * u - 1) * sin(pi * t),
-          r = 1.112 + 0.161 * t;
-        return [
-          r * sin(d),
-          4.428 + r * cos(d),
-          -0.691 + 0.061 * sin(pi * t) * sin(pi * u),
-          0.63 + 0.46 * sin(u * pi),
-        ];
-      },
-      false
-    );
-  }
-  for (const { mat, pos, col, idx } of parts) {
-    if (!idx.length) continue;
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-    geometry.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-    geometry.setIndex(idx);
-    geometry.computeVertexNormals();
-    // Baked colour values approximate the warm bounce of the gilded surface and
-    // reduce reflected light in the deeper folds. No shadow texture is needed.
-    const pixels = geometry.attributes.color;
-    const normals = geometry.attributes.normal;
-    const falloff = (d, r) => Math.exp(-((d / r) ** 2));
-    for (let i = 0; i < pixels.count; i++) {
-      const x = abs(pos[3 * i]),
-        y = pos[3 * i + 1],
-        z = pos[3 * i + 2];
-      const ny = normals.getY(i),
-        nz = normals.getZ(i);
 
-      let a = 1;
-      if (mat === skin.mat) {
-        if (y > 3.68) {
-          a -= 0.29 * falloff(y - 3.973, 0.169);
-          a -= 0.26 * falloff(y - (4.95 - 0.18 * (x / 0.56) ** 4), 0.083);
-          a -= 0.18 * falloff(x - 0.5, 0.098) * falloff(y - 4.35, 0.61);
-          a -= 0.11 * falloff(x - 0.206, 0.183) * falloff(y - 4.56, 0.043);
-        } else {
-          a -= 0.31 * falloff(y - 2.97 - 0.16 * x, 0.17) * falloff(x, 0.69);
-          a -= 0.31 * falloff(y - 2.07, 0.32) * falloff(x - 0.595, 0.156);
-          a -= 0.27 * falloff(x - 0.579, 0.155) * falloff(y - 3.315, 0.358);
+  // The underrobe is drawn obliquely under the left arm. Pleats crossing
+  // the stomach fall under their own weight and converge at different points.
+  const wrapChest = (u, t) => {
+    const a = (u - 0.5) * 2.84,
+      q = sin(a),
+      f = cos(a);
+    const h = 2.796 + 0.149 * q + 0.246 * q * q - 0.016 * sin(3.5 * q);
+    const y = blend(1.821, h, t);
+    const pull = q * (0.143 * t - 0.021) + 0.228 * q * q;
+    const d = y - pull;
+    const folds =
+      0.026 * pleat(d - 2.665 + 0.061 * sin(3.2 * q), 0.075) +
+      0.029 * pleat(d - 2.56 + 0.096 * q + 0.016 * cos(3.5 * q), 0.063) * ease(0.65 - 2.02 * q) +
+      0.06 * pleat(d - 2.505 - 0.131 * q + 0.098 * cos(2.9 * q), 0.105) +
+      0.049 * pleat(d - 2.294 + 0.046 * q + 0.055 * cos(3.4 * q), 0.081) +
+      0.015 * pleat(d - 2.434 + 0.158 * q, 0.047) * ease(0.43 - 2.71 * q);
+    const bump = folds * ease((1 - t) * 6);
+    const rim =
+      0.029 * hollow(t - 0.967, 0.024) -
+      0.133 * ease((t - 0.973) * 37) -
+      0.014 * hollow(t - 0.932, 0.012);
+    return [
+      0.951 * q,
+      y,
+      -0.079 + (0.776 - 0.118 * t + 0.064 * sin(pi * t) + bump + rim) * f,
+      max(0.24, 0.84 + 4.6 * bump + 4 * rim) *
+        (1 - 0.335 * q * q - 0.278 * ease((abs(q) - 0.395) * 5.8)),
+    ];
+  };
+  surface([metal, 0xe3a545], 56, 72, wrapChest, false);
+
+  for (const s of sides) {
+    // Continuous shoulder, upper sleeve and elbow. Cross sections start
+    // on the nape, pass over the shoulder and fold in behind the wrists.
+    // y, inner x, inner z, widest x, front z, side z, back z
+    const mantle = fabricRings([
+      [3.59, 0.297, -0.417, 0.867, -0.398, -0.416, -0.478],
+      [3.782, 0.332, -0.016, 0.837, -0.039, -0.178, -0.43],
+      [3.636, 0.467, 0.332, 1.153, 0.362, -0.107, -0.566],
+      [3.361, 0.572, 0.474, 1.358, 0.457, -0.076, -0.587],
+      [3.071, 0.594, 0.495, 1.46, 0.481, -0.011, -0.531],
+      [2.758, 0.603, 0.591, 1.512, 0.597, 0.09, -0.472],
+      [2.432, 0.528, 0.701, 1.533, 0.726, 0.232, -0.39],
+      [2.115, 0.376, 0.779, 1.512, 0.821, 0.284, -0.279],
+      [1.883, 0.258, 0.71, 1.508, 0.818, 0.315, -0.17],
+      [1.63, 0.127, 0.498, 1.302, 0.524, 0.198, -0.085],
+    ]);
+    const cape = (p, t) => {
+      const [y, x0, z0, x1, z1, z2, z3] = mantle(t);
+      const dip = sin(pi * t),
+        drape = ease(8 * t) * ease((1 - t) * 6);
+      const skew = s * (0.047 * sin(t * 5.18) + 0.027 * cos(8.1 * t)) * dip;
+      const start = x0 + skew;
+      const u = max(0, p);
+      const [x, z] = section(
+        [
+          [start, z0],
+          [blend(start, x1, 0.367), blend(z0, z1, 0.52) + 0.034 * drape],
+          [blend(start, x1, 0.674), z1],
+          [blend(start, x1, 0.911), blend(z1, z2, 0.228)],
+          [x1, z2],
+          [blend(start, x1, 0.774), blend(z2, z3, 0.865)],
+          [0.073, z3],
+        ],
+        u
+      );
+      const under = ease((u - 0.42) * 3.3);
+      const bend =
+        (0.211 * u + 0.185 * u * u) * hollow(t - 0.21, 0.26) +
+        0.052 * dip * sin(2.7 * pi * u) -
+        0.015 * s * dip;
+      const p1 = 0.131 - 0.012 * sin(t * 6.4 + 0.59 * s) + 0.034 * t;
+      const p2 = 0.213 + 0.113 * t + 0.024 * t * t + 0.019 * s * sin(9 * t);
+      const p3 = 0.349 + 0.128 * t - 0.037 * sin(t * 6.3 + 0.12 * s);
+      const fold =
+        0.058 * pleat(u - p1, 0.048) +
+        0.029 * pleat(u - p1 - 0.032 - 0.076 * t, 0.036) * hollow(t - 0.397, 0.176) +
+        0.078 * pleat(u - p2, 0.067) * (1 - ease((t - 0.466) * 4.2)) +
+        0.051 * pleat(u - p3, 0.084) * (1 - ease((t - 0.31) * 4.3)) +
+        0.054 * pleat(u - 0.54 + 0.234 * t - 0.023 * s, 0.056) * hollow(t - 0.287, 0.165);
+      // Compression sweeps back round the elbow as the arm turns toward the lap.
+      const k = u - 0.439;
+      const elbow =
+        0.044 *
+          pleat(0.474 + 0.373 * k - 2.67 * k * k + 0.012 * s - t, 0.044) *
+          hollow(k - 0.105, 0.165) +
+        0.061 *
+          pleat(0.572 + 0.199 * k - 2.62 * k * k + 0.012 * s - t, 0.056) *
+          hollow(k + 0.003, 0.172) +
+        0.067 *
+          pleat(0.673 - 0.035 * k - 1.05 * k * k - t + 0.006 * s, 0.049) *
+          hollow(k + 0.046, 0.194) +
+        0.049 * pleat(0.754 - 0.182 * k - 1.05 * k * k - t, 0.054) * hollow(k - 0.028, 0.188);
+      const lip = 0.032 * hollow(p - 0.007, 0.0097) + 0.021 * pleat(0.064 - p, 0.011);
+      const n = (fold * ease(23 * u) + elbow + lip) * drape;
+      const inset = ease(-p * 18);
+      return [
+        s * (x + under * n + 0.124 * inset * inset),
+        y - bend - 0.122 * inset * hollow(t - 0.094, 0.145) + 0.173 * n * hollow(t - 0.136, 0.095),
+        z + n * (1 - 1.242 * under) - 0.287 * inset,
+        max(
+          0.23,
+          0.828 +
+            4.435 * n -
+            0.52 * inset -
+            0.35 * hollow(p - 0.036, 0.021) -
+            0.22 * hollow(t - 0.732, 0.108)
+        ) *
+          (1 - 0.17 * under),
+      ];
+    };
+    // Allocate more samples to the small return and the two beads on the border.
+    const castCape = (u, t) => {
+      const a = s > 0 ? 1 - u : u;
+      return cape(a <= 0.28 ? a * 0.535 - 0.06 : 0.0898 + ((a - 0.28) * 0.9102) / 0.72, t);
+    };
+    surface(R, 108, 88, castCape, false);
+    // One volute of the alternating vine. The last two columns give the
+    // half-width along and across the band as the gold curls into a bud.
+    const scroll = [
+      [0.018, 0.046, -0.005, 0.02],
+      [0.167, -0.507, 0.064, 0.104],
+      [0.48, -0.655, 0.015, 0.218],
+      [0.717, -0.364, -0.106, 0.153],
+      [0.659, 0.046, -0.133, -0.129],
+      [0.458, 0.066, 0.037, -0.175],
+      [0.412, -0.224, 0.098, 0.028],
+      [0.53, -0.298, 0.006, 0.012],
+    ];
+    const chasing = (turns, ground, sign, closed = false) => {
+      // Share the stem vertices at every join, including the cuff seam.
+      surface(
+        G,
+        18 * turns,
+        4,
+        (u, v) => {
+          const roll = sin(pi * v);
+          return ground(
+            u,
+            0.64 * sin(tau * turns * u) + sign * 0.177 * (2 * v - 1),
+            0.009 * roll - 0.0015,
+            0.62 + 0.38 * roll
+          );
+        },
+        closed
+      );
+      for (let j = 0; j < turns; j++) {
+        for (let h = 0; h < 2; h++) {
+          const dir = 1 - 2 * h;
+          surface(
+            G,
+            13,
+            4,
+            (u, v) => {
+              const [along, across, dx, dy] = section(scroll, u);
+              const f = (2 * v - 1) * sign;
+              const tip = sin(pi * v);
+              return ground(
+                (j + 0.5 * (h + along + dir * f * dx)) / turns,
+                dir * across + f * dy,
+                (0.5 + 0.5 * sin(pi * u)) * (0.013 * tip - 0.003),
+                0.62 + 0.35 * tip
+              );
+            },
+            false
+          );
         }
       }
-      if (mat === metal.mat && y > 1.01) {
-        a -= 0.43 * falloff(y - 1.835, 0.091) * falloff(x, 0.99);
-        a -= 0.34 * falloff(y - 1.067, 0.114);
-        a -= 0.22 * falloff(y - 2.059, 0.176) * falloff(x, 0.77);
-        a -= 0.23 * falloff(x - 0.648, 0.064) * falloff(y - 2.755, 0.54);
-        a -= 0.27 * falloff(x - 1.067, 0.122) * falloff(y - 2.79, 0.67);
+    };
+    chasing(
+      9,
+      (a, b, r, l) => {
+        const t = 0.135 + 0.629 * a;
+        const [x, y, z] = cape(0.036 + 0.021 * b, t);
+        const angle = 0.87 * hollow(t - 0.151, 0.083) + 0.22 * hollow(t - 0.258, 0.22);
+        return [x, y + r * sin(angle), z + r * cos(angle), l];
+      },
+      s
+    );
+
+    // The loose trumpet cuff has a turned-under inner wall. The outer
+    // silk curves from the elbow over the wrist before pooling in the lap.
+    const sleeve = fabricRings([
+      [1.388, 2.124, 0.344, 0.261, 0.236, 0.65],
+      [1.255, 2.073, 0.456, 0.325, 0.332, 0.92],
+      [1.078, 1.988, 0.617, 0.345, 0.357, 1],
+      [0.924, 1.941, 0.72, 0.368, 0.381, 0.98],
+      [0.788, 1.917, 0.794, 0.383, 0.326, 0.95],
+      [0.687, 1.921, 0.837, 0.366, 0.301, 0.92],
+      [0.598, 1.927, 0.862, 0.354, 0.287, 1.05],
+      [0.587, 1.929, 0.859, 0.323, 0.262, 0.84],
+      [0.646, 1.946, 0.844, 0.297, 0.224, 0.36],
+      [0.857, 1.998, 0.728, 0.141, 0.129, 0.24],
+      [0.974, 2.001, 0.63, 0.001, 0.001, 0.23],
+    ]);
+    const cuff = (u, t) => {
+      const [x, y, z, h, d, l] = sleeve(t);
+      const b = u * tau * s,
+        a = sin(b),
+        c = cos(b);
+      const over = ease((0.77 - t) * 7);
+      const gather = t - 0.095 * sin(b + 0.3 * s) + 0.061 * c * c;
+      const wave =
+        (0.043 * pleat(gather - 0.322, 0.072) +
+          0.053 * pleat(gather - 0.165, 0.083) +
+          0.018 * pleat(t - 0.491, 0.022) +
+          0.012 * pleat(0.61 - t, 0.018)) *
+        over;
+      return [
+        s * (x + c * d * 0.18 + 0.045 * (1 - a) * sin(pi * t)),
+        y + a * (h + wave) + (s < 0 ? 0.046 : 0) * sin(pi * t),
+        z + c * (d + wave),
+        l *
+          (0.89 +
+            0.096 * a +
+            4.29 * wave -
+            0.455 * hollow(t - 0.545, 0.038) -
+            0.38 * ease((t - 0.7) * 9)),
+      ];
+    };
+    surface(R, 56, 70, cuff);
+    chasing(
+      12,
+      (a, b, r, l) => {
+        const [x, y, z] = cuff(a, 0.546 + 0.036 * b);
+        return [x, y + r * sin(a * tau * s), z + r * cos(a * tau), l];
+      },
+      1,
+      true
+    );
+  }
+
+  // Nested hands in dhyana. The right palm rests in the left. Their slight
+  // supination and staggered fingertips keep the two layers legible from below.
+  for (const s of sides) {
+    const upper = s < 0,
+      y = upper ? 2.1 : 2.019,
+      z = upper ? 1.102 : 1.096;
+
+    // Sections run inwards from the sleeve. The elliptical profiles share a
+    // coordinate frame so the nail beds can be cast directly on each fingertip.
+    const cup = (x) => 0.049 * ease((0.64 - abs(x)) / 0.35) + 0.031 * hollow(x, 0.274);
+    function cast(rows, around, roll, nail, isThumb = false) {
+      const density = nail ? 2 : 3,
+        steps = (rows.length - 1) * density;
+      const sample = (t) => section(rows, t / (rows.length - 1));
+      const rings = Array.from({ length: steps + 1 }, (_, j) => sample(j / density));
+      function point(row, a, offset = 0) {
+        const [x, h, d, r, w, shade] = row,
+          Y = (r + offset) * sin(a),
+          Z = (w + offset) * cos(a);
+        const height = h + Y * cos(roll) + Z * sin(roll),
+          depth = d + Z * cos(roll) - Y * sin(roll),
+          // Both palms cup the lap. The thumb arc is already in its own frame.
+          drop = isThumb ? 0.044 : cup(x);
+        return [s * x, height - drop, depth, shade];
       }
-      if (z < -0.7) a -= 0.26 * falloff(x, 0.98) * falloff(y - 3.55, 1.86);
-      if (mat !== dark.mat) {
-        a *= 0.81 + 0.24 * max(0, ny) + 0.19 * max(0, nz) - 0.27 * max(0, -ny);
-        a *= 0.95 + 0.05 * cos(6 * ny + 2 * nz);
-      }
-      pixels.setXYZ(
-        i,
-        pixels.getX(i) * a,
-        pixels.getY(i) * a * (0.81 + 0.19 * a),
-        pixels.getZ(i) * a * (0.67 + 0.33 * a)
+      surface(S, around, steps, (u, v) => {
+        const a = s * u * tau,
+          p = point(rings[Math.round(v * steps)], a);
+        const x = abs(p[0]),
+          front = cos(a),
+          up = sin(a);
+        if (!nail) {
+          // Thenar pad and the shallow depression supporting the other hand.
+          const pad = hollow(x - 0.343, 0.153) * max(0, cos(a - 0.47)) ** 5;
+          p[1] += pad * (upper ? 0.01 : 0.037);
+          p[2] += pad * 0.019;
+          const hollowPalm = upper ? 0.025 * max(0, -up) : -0.042 * max(0, up);
+          p[1] += hollowPalm * hollow(x - 0.164, 0.138) * hollow(p[2] - 1.123, 0.165);
+          // Carry the second metacarpal ridge smoothly into the index knuckle.
+          const ridge =
+            ease((0.312 - x) / 0.155) * ease((front - 0.58) / 0.33) * ease((x - 0.061) / 0.06);
+          const angle = 1.75 * up + 0.37;
+          p[1] += ridge * (y - cup(x) + 0.046 + 0.052 * sin(angle) - p[1]);
+          p[2] += ridge * (z + 0.134 + 0.053 * cos(angle) - 0.093 * abs(x - 0.154) - p[2]);
+        }
+        const shadow = upper ? 0.41 * max(0, -up) : 0.51 * max(0, up);
+        p[3] *=
+          (0.769 + 0.231 * front) * (1 - shadow * ease((0.3 - x) / 0.13) * ease((2.18 - p[1]) / 0.08));
+        return p;
+      });
+      if (!nail) return;
+      // A shallow arched plate with a recessed cuticle and gently bevelled edge.
+      const [angle, width, start, stop] = nail;
+      surface(
+        S,
+        10,
+        9,
+        (u, v) => {
+          const a = 2 * u - 1,
+            t = start + (stop - start) * v + (0.42 - 0.73 * v) * a ** 4,
+            inset = min(1 - abs(a), 2 * min(v, 1 - v)),
+            edge = min(1, 4 * inset),
+            p = point(sample(t), angle + s * width * a, 0.0005 + 0.0015 * edge + 0.0009 * inset);
+          p[3] *= 0.76 + 0.23 * edge + 0.1 * v;
+          return p;
+        },
+        false
       );
     }
-    group.add(new T.Mesh(geometry, mat));
+
+    const wrist = upper ? 2.05 : 2;
+    cast(
+      [
+        [0.99, 1.975, 0.5, 0.129, 0.153, 0.6],
+        [0.82, 1.99, 0.687, 0.167, 0.191, 0.48],
+        [0.705, wrist - 0.012, 0.815, 0.158, 0.17, 0.51],
+        [0.65, wrist, 0.85, 0.15, 0.16, 0.7],
+        [0.59, wrist + 0.019, 0.919, 0.124, 0.154, 0.88],
+        [0.522, y - 0.014, z - 0.104, 0.1, 0.151, 0.97],
+        [0.445, y - 0.002, z - 0.044, 0.102, 0.175, 0.98],
+        [0.352, y + 0.012, z - 0.018, 0.11, 0.188, 0.98],
+        [0.267, y + 0.006, z - 0.005, 0.084, 0.193, 1],
+        [0.183, y + 0.002, z, 0.067, 0.189, 0.99],
+        [0.138, y, z, 0.055, 0.174, 0.93],
+        [0.096, y, z + 0.01, 0.051, 0.147, 0.75],
+        [0.061, y, z + 0.014, 0.016, 0.105, 0.61],
+        [0.053, y, z, 0, 0, 0.6],
+      ],
+      32,
+      0.294
+    );
+
+    for (let i = 0; i < 4; i++) {
+      const root = [0.142, 0.135, 0.149, 0.174][i],
+        tip = [-0.244, -0.266, -0.236, -0.171][i] + (upper ? 0.009 : 0),
+        length = root - tip,
+        radius = [0.05, 0.049, 0.047, 0.042][i],
+        h = y + [0.046, 0.015, -0.015, -0.046][i],
+        d = z + [0.134, 0.053, -0.028, -0.104][i];
+      // Proximal and distal joints, convex pads and a rounded fingertip.
+      const stations = [
+        [-0.31, 0.52, 0.87],
+        [-0.14, 0.953, 0.98],
+        [0, 1.043, 0.99],
+        [0.16, 0.966, 1],
+        [0.32, 0.934, 0.99],
+        [0.394, 0.995, 1],
+        [0.429, 0.97, 0.952],
+        [0.474, 0.957, 1],
+        [0.583, 0.897, 1],
+        [0.675, 0.884, 1],
+        [0.705, 0.854, 0.952],
+        [0.75, 0.897, 1],
+        [0.84, 0.858, 0.99],
+        [0.909, 0.782, 1],
+        [0.96, 0.655, 1],
+        [0.99, 0.353, 0.94],
+        [1, 0, 0.85],
+      ];
+      cast(
+        stations.map(([t, r, light]) => {
+          const f = max(0, t),
+            bend = f * (f * (upper ? 0.045 : 0.035) - (upper ? 0.034 : 0.04)),
+            arc = 0.017 * sin(pi * f) + (i * 0.003 - 0.002) * f - max(-t, 0) * 0.019;
+          return [
+            root - t * length,
+            h + bend + f * (1.5 - i) * 0.005,
+            d + arc - (upper ? 0.024 : 0.033) * f ** 3,
+            r * radius * 0.95,
+            r * radius,
+            light * (1 - 0.042 * i),
+          ];
+        }),
+        18,
+        0.294,
+        [-1.25, 0.748, 11.32, 14.24]
+      );
+    }
+
+    // The thumbs describe a shallow arch above the cupped fingers.
+    // The metacarpals rise from different heights into a common plane.
+    const thumb = upper
+      ? [
+          [0.49, 2.105, 1.014, 0.021, 0.037, 0.79],
+          [0.432, 2.128, 1.077, 0.072, 0.089, 0.96],
+          [0.371, 2.155, 1.123, 0.083, 0.091, 0.99],
+          [0.316, 2.159, 1.145, 0.069, 0.079, 1],
+          [0.261, 2.192, 1.186, 0.057, 0.065, 0.99],
+          [0.21, 2.212, 1.22, 0.054, 0.054, 1],
+        ]
+      : [
+          [0.485, 2.04, 1.01, 0.032, 0.043, 0.93],
+          [0.423, 2.071, 1.047, 0.081, 0.095, 0.94],
+          [0.373, 2.116, 1.099, 0.092, 0.104, 0.98],
+          [0.329, 2.141, 1.126, 0.092, 0.092, 1],
+          [0.287, 2.187, 1.172, 0.079, 0.073, 1],
+          [0.249, 2.215, 1.216, 0.06, 0.062, 1],
+          [0.208, 2.225, 1.239, 0.052, 0.055, 1],
+        ];
+    cast(
+      [
+        ...thumb,
+        [0.16, 2.227, 1.251, 0.05, 0.051, 1],
+        [0.131, 2.23, 1.261, 0.052, 0.052, 1],
+        [0.108, 2.231, 1.266, 0.047, 0.049, 0.97],
+        [0.085, 2.232, 1.269, 0.046, 0.048, 1],
+        [0.052, 2.233, 1.273, 0.047, 0.048, 1],
+        [0.025, 2.23, 1.274, 0.042, 0.042, 1],
+        [0.006, 2.226, 1.274, 0.032, 0.03, 0.91],
+        [-0.001, 2.224, 1.274, 0.014, 0.014, 0.68],
+      ],
+      24,
+      0,
+      [0.665, 0.7, thumb.length + 2.32, thumb.length + 5.6],
+      true
+    );
   }
-  return group;
+  // The central bronze is designed for the oblique view from the cushion.
+  // Model the orbital rim, medial canthus, alae and jaw in a single casting.
+  // The frame stays in local coordinates until the eye, ears and cap are set.
+  const headStart = parts.map((p) => p.pos.length);
+  // Refine the lips and orbits without subdividing the hidden underside.
+  const latitudes = [
+    [0, 3.964],
+    [0.105, 4.141],
+    [0.272, 4.29],
+    [0.403, 4.39],
+    [0.491, 4.48],
+    [0.666, 4.626],
+    [0.809, 4.825],
+    [1, 5.28],
+  ];
+  const faceStart = skin.pos.length;
+  const firstFaceIndex = skin.idx.length;
+  // Sample the analytic relief directly on the dense study mesh. The
+  // walk retains 16-bit indices and the same six material batches.
+  const meridians = study ? 456 : 196,
+    parallels = study ? 362 : 170;
+  surface([skin, 0xeeb457], meridians, parallels, (u, v) => {
+    let j = 1;
+    while (v > latitudes[j][0]) j++;
+    const [l, lo] = latitudes[j - 1],
+      [r, hi] = latitudes[j],
+      y = lo + ((hi - lo) * (v - l)) / (r - l);
+    const [, w, d, z] = onHead(y),
+      a = tau * u - 0.713 * sin(tau * u),
+      x = w * sin(a),
+      X = abs(x);
+    const t = eyeAt(X),
+      e = eyeLine(t),
+      h = sin(t * pi);
+    const shade =
+      1.02 -
+      0.43 * gauss(X - 0.226, 0.199) * gauss(y - 4.628, 0.073) -
+      0.057 * gauss(X - cheekTurn(y), 0.047) * gauss(y - 4.276, 0.082) -
+      0.16 * gauss(X - 0.236, 0.154) * gauss(y - browLine(browAt(X)), 0.021) -
+      0.43 * gauss(y - 4.311, 0.023) * gauss(x, 0.133) -
+      0.22 * gauss(y - 4.125, 0.027) * gauss(x, 0.141) -
+      0.22 * gauss(y - 3.98, 0.07) -
+      0.35 * h * gauss(y - e, 0.022) -
+      0.13 * h * gauss(y - e - 0.032 * h - 0.042, 0.024) -
+      0.26 * gauss(y - seam(lipAt(X)), 0.03) * gauss(x, 0.154);
+    return [x, y, z + d * cos(a) + sculpt(x, y) * clamp01(cos(a) * 3), shade];
+  });
+  // Offline metrology works in the original head frame, before inclination
+  // and before pigment inlays. Only the optional inspector pays for copies.
+  if (inspectFace) {
+    inspectFace({
+      relief(x, y) {
+        const [, w, d, z] = onHead(y);
+        const cosine = sqrt(max(0, 1 - (x / w) ** 2));
+        return z + d * cosine + sculpt(x, y) * clamp01(cosine * 3);
+      },
+      points: skin.pos.slice(faceStart),
+      triangles: skin.idx.slice(firstFaceIndex).map((k) => k - faceStart / 3),
+    });
+  }
+  // Remnants of red lacquer follow both lips, fading into the metal.
+  for (let j = faceStart; j < skin.pos.length; j += 3) {
+    const x = skin.pos[j],
+      y = skin.pos[j + 1],
+      z = skin.pos[j + 2];
+    if (z < 0.48 || abs(x) > 0.216 || y < 4.12 || y > 4.305) continue;
+    const t = abs(x) / 0.216,
+      h = y - seam(lipAt(x)),
+      r = (1 - t * t) ** 0.68;
+    const edge = r * (h < 0 ? 0.046 : 0.037 + 0.008 * gauss(t - 0.34, 0.2));
+    const stain = hermite(clamp01(0.49 + (edge - abs(h)) / 0.061)) * (0.686 - 0.201 * t);
+    skin.col[j] *= 1 - 0.19 * stain;
+    skin.col[j + 1] *= 1 - 0.815 * stain;
+    skin.col[j + 2] *= 1 - 0.64 * stain;
+  }
+  for (const s of sides) {
+    // Flared auricle and long lobe. Model the helix, concha, tragus and fork
+    // of the inner ridge as a relief instead of laying wires over the ear.
+    body(
+      S,
+      [
+        [3.947, 0.005, 0.005, 0.112, 0.82, s * 0.535],
+        [3.967, 0.051, 0.053, 0.102, 0.87, s * 0.539],
+        [4.011, 0.065, 0.072, 0.11, 0.97, s * 0.55],
+        [4.084, 0.065, 0.08, 0.085, 0.99, s * 0.566],
+        [4.189, 0.061, 0.063, 0.063, 0.98, s * 0.577],
+        [4.277, 0.079, 0.079, 0.047, 0.96, s * 0.589],
+        [4.348, 0.088, 0.087, 0.026, 0.96, s * 0.6],
+        [4.435, 0.105, 0.09, 0.012, 0.98, s * 0.624],
+        [4.514, 0.104, 0.082, 0.013, 0.96, s * 0.629],
+        [4.592, 0.089, 0.064, 0.014, 0.92, s * 0.615],
+        [4.633, 0.039, 0.034, 0.021, 0.89, s * 0.604],
+        [4.638, 0.006, 0.007, 0.024, 0.87, s * 0.603],
+      ],
+      study ? 76 : 40,
+      study ? 9 : 5,
+      ([x, y, z], a) => {
+        const w = abs(x),
+          q = w - 0.621,
+          k = y - 4.48;
+        const dist = sqrt(((q - 0.22 * k) / 0.099) ** 2 + (k / 0.14) ** 2);
+        const outer = gauss(dist - 0.926, 0.155);
+        const hollow = gauss(dist, 0.763);
+        const ridge =
+          gauss(q + 0.012 + 0.008 * sin(k * 45), 0.016) * gauss(k + 0.019, 0.071) +
+          0.77 * gauss(q - 0.005 - 0.43 * k, 0.015) * gauss(k - 0.04, 0.042);
+        const tip = gauss(w - 0.565, 0.029) * gauss(y - 4.369, 0.045);
+        const line = gauss(w - 0.586 - 0.235 * (y - 4.205), 0.019) * gauss(y - 4.19, 0.158);
+        const blend = clamp01(cos(a) * 2.8);
+        return [
+          s * (w - 0.032 - 0.063 * gauss(y - 4.13, 0.163)),
+          4.02 + (y - 4.02) * 0.981 + 0.058,
+          z +
+            0.045 +
+            0.18 * q +
+            blend * (0.022 * outer - 0.065 * hollow + 0.032 * ridge + 0.032 * tip - 0.061 * line),
+          0.97 + blend * (0.085 * outer - 0.87 * hollow + 0.27 * ridge + 0.08 * tip - 0.873 * line),
+        ];
+      }
+    );
+    // The pigmented details are thin inlays that follow the actual relief.
+    const inlay = (mat, x0, x1, steps, at) => {
+      surface(
+        mat,
+        study ? 2 * steps : steps,
+        study ? 12 : 6,
+        (u, v) => {
+          const t = s < 0 ? 1 - u : u,
+            x = x0 + (x1 - x0) * t;
+          const [y, raise, light] = at(t, v);
+          return [s * x, y, front(x, y) + raise, light];
+        },
+        false
+      );
+    };
+    // Warm lacquer in the narrow opening. Its curved iris sits just
+    // inward of centre. Only the lower part shows beneath the bronze lid.
+    const aperture = (t) => max(0, sin(pi * t ** 0.95)) ** 1.09;
+    const eyeFloor = (t) => eyeLine(t) - 0.014 * aperture(t);
+    const height = (t) => 0.036 * aperture(t);
+    inlay([patina, 0xb38756], eyeStart, eyeEnd, 80, (t, v) => {
+      const y = eyeFloor(t) + height(t) * v;
+      const dist = Math.hypot((t - 0.433) / 0.166, (y - 4.561) / 0.042);
+      const iris = hermite(clamp01((1.22 - dist) * 2.9));
+      const pupil = hermite(clamp01((0.78 - dist) * 4));
+      const tint = (1 - 0.81 * iris) * (1 - 0.68 * pupil);
+      return [y, 0.0035 + 0.0019 * aperture(t) * sin(pi * v), tint * (0.91 - 0.55 * v)];
+    });
+    inlay([dark, 0x56270e], eyeStart, eyeEnd, 80, (t, v) => {
+      const h = aperture(t);
+      return [
+        eyeFloor(t) + height(t) + (0.0055 * v - 0.001) * h,
+        0.0048 + 0.0015 * sin(pi * v) * h,
+        0.61 + 0.36 * v,
+      ];
+    });
+    // The brows are an incised trace on the ridge.
+    inlay([patina, 0x754a22], 0.041, 0.448, 58, (t, v) => {
+      const h = sin(pi * t ** 0.735) ** 0.9;
+      return [
+        browLine(t) + 0.031 * (v - 0.5) * h,
+        0.0024 + 0.0012 * h * sin(pi * v),
+        0.41 + 0.28 * v + 0.33 * t * t + 1.22 * (2 * v - 1) ** 2 + 0.76 * (1 - h),
+      ];
+    });
+    inlay([patina, 0x74461e], 0.05, 0.131, 24, (t, v) => {
+      const h = sin(pi * t) ** 0.79;
+      return [4.312 + 0.013 * sin(pi * t) + 0.004 * t + 0.009 * (v - 0.5) * h, 0.0028, 0.59 + 0.41 * v];
+    });
+  }
+  surface(
+    [patina, 0x723314],
+    study ? 176 : 76,
+    study ? 9 : 4,
+    (u, v) => {
+      const x = 0.213 * (u * 2 - 1),
+        t = lipAt(x),
+        y = seam(t) + 0.0066 * sin(pi * u) ** 0.7 * (v - 0.5);
+      return [x, y, front(x, y) + 0.0053, 0.58 + 0.22 * v];
+    },
+    false
+  );
+  oval(G, 0, 4.756, front(0, 4.756), 0.028, 0.028, 0.012, 32, 12);
+  oval(GH, 0, 4.756, front(0, 4.756) + 0.006, 0.019, 0.019, 0.009, 24, 12);
+  // A low indigo cap with a level forehead, turning down at the temples.
+  const curlBase = [dark, 0x111824];
+  const hairline = (a) => {
+    const c = cos(a),
+      corner = clamp01((0.82 - c) * 1.2);
+    return (
+      4.98 - 0.018 * pow(max(0, c), 30) - 0.345 * corner * corner * (3 - 2 * corner) + 0.24 * min(c, 0)
+    );
+  };
+  function cap(f, a) {
+    const r = cos(max(0, f)),
+      y = 4.85 + 0.444 * (sin(max(0, f)) + min(0, f));
+    const [, width, depth, z] = onHead(min(y, 4.96));
+    const t = clamp01((4.85 - y) / 0.15);
+    return [
+      ((1 - t) * 0.585 * r + t * (width + 0.015)) * sin(a),
+      y,
+      0.014 + t * (z - 0.014) + ((1 - t) * 0.613 * r + t * (depth + 0.015)) * cos(a),
+    ];
+  }
+  surface(curlBase, 72, 21, (u, v) => {
+    const a = tau * u,
+      f = (hairline(a) - 4.867) / 0.444;
+    return cap(f + (pi * 0.5 - f) * v, a);
+  });
+  // Stagger the locks and wind a groove into each low dome.
+  for (let j = -11; j < 13; j++) {
+    const f = 0.299 + j * 0.105,
+      r = cos(max(0, f)),
+      n = Math.round(57 * r);
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.5 * (j % 2)) * tau) / n;
+      const dip = 0.037 * pow(max(0, cos(a)), 30) * gauss(j, 3);
+      curl(f - dip, a, i, j);
+    }
+  }
+  // Keep even spacing as the first row turns down behind the ears.
+  for (let a = 0; a < pi; ) {
+    const f = (hairline(a) - 4.85) / 0.444;
+    curl(f, a, a * 10, -12);
+    if (a) curl(f, -a, a * 10, -12);
+    const slope = (hairline(a + 0.045) - hairline(a)) / 0.045;
+    a += 0.065 / Math.hypot(0.59, slope);
+  }
+  function curl(f, a, i, j) {
+    const r = cos(max(0, f)),
+      [x, y, z] = cap(f, a),
+      ca = cos(a),
+      sa = sin(a);
+    if (j > -12 && y < hairline(a) + 0.041) return;
+    const seat = z > 0 ? clamp01((Math.hypot(x / 0.121, (y - 5.152) / 0.078) - 0.85) * 2.8) : 1;
+    const roll = Math.atan2(0.6 * sin(max(0, f)), 0.444 * r),
+      cr = cos(roll),
+      sr = sin(roll),
+      near = ca > -0.15 && j < 6,
+      radius = 0.036 + 0.0015 * sin(i * 7.4 + j),
+      turn = 0.45 * sin(i * 2.3 + j) + a * 2;
+    surface([dark, 0x182131], near ? (study ? 18 : 11) : 5, near ? (study ? 13 : 8) : 3, (u, v) => {
+      const ang = tau * u + turn + v * 3.4,
+        groove = (0.5 + 0.5 * cos(ang - turn - v * 9.65)) ** 4,
+        radial = 1 - v ** 1.11,
+        p = radius * radial * cos(ang),
+        q = radius * radial * sin(ang) * (0.84 + 0.16 * sr),
+        d = radius * (seat * (0.875 * sqrt(v) - 0.34 * groove * sin(pi * v)) - 0.028),
+        along = d * cr - q * sr;
+      return [
+        x + p * ca + along * sa,
+        y + q * cr + d * sr,
+        z - p * sa + along * ca,
+        0.35 + 0.76 * v - 0.5 * groove * sin(pi * v),
+      ];
+    });
+  }
+  oval(curlBase, 0, 5.293, 0.014, 0.055, 0.019, 0.055, 10, 6);
+  // Red jewel between the rows of indigo curls.
+  const cabochon = [patina, 0x5d2114];
+  oval(cabochon, 0, 5.152, 0.444, 0.113, 0.064, 0.07, 32, 14, 0, -0.6);
+  // Conceal the back of the neck, allowing the chin to incline towards
+  // the nave. Do not rotate the throne or the frame with the head.
+  parts.forEach(({ pos }, k) => {
+    for (let i = headStart[k]; i < pos.length; i += 3) {
+      const h = (pos[i + 1] - 4.18) * 0.912,
+        d = (pos[i + 2] - 0.012) * 0.835;
+      // Let the mandible drop just below the lobe. The sustained
+      // height through the central face keeps a low view from shortening it.
+      pos[i] *= 0.827;
+      const length = 0.028 * hermite(clamp01((4.59 - pos[i + 1]) / 0.592));
+      pos[i + 1] = 4.112 + cos(0.257) * h - sin(0.257) * d - length;
+      pos[i + 2] = 0.037 + sin(0.257) * h + cos(0.257) * d - 0.08 * length;
+    }
+  });
+  if (backdrop) {
+    // A pointed mandorla. The vermilion ground carries overlapping rows
+    // of flames in relief. Their roots and tips follow the curvature of the rim.
+    const crimson = [patina, 0x972d18],
+      verdigris = [patina, 0x34635c];
+    const widthAt = (t) => (1.62 + 1.19 * t) * pow(max(0, 1 - t ** 3.35), 0.808);
+    const position = (t, q, s = 1, raise = 0) => {
+      let y = 0.615 + 5.693 * t;
+      return [s * widthAt(t) * q, y, -1.075 + 0.386 * t - 0.043 * q * q + raise];
+    };
+    surface(crimson, 28, 43, (u, t) => position(t, 2 * u - 1), false);
+    surface(B, 18, 23, (u, t) => position(t, 1 - 2 * u, 1, -0.094), false);
+    for (const s of sides) {
+      for (const [q, h, r, finish] of [
+        [0.996, -0.04, 0.062, B],
+        [0.982, 0.015, 0.019, G],
+        [0.722, 0.024, 0.042, B],
+        [0.685, 0.055, 0.028, G],
+        [0.657, 0.056, 0.012, GH],
+      ]) {
+        pipe(
+          finish,
+          Array.from({ length: 26 }, (_, i) => position(i / 25, q, s, h)),
+          r,
+          42,
+          6
+        );
+      }
+      for (let i = 0; i < 43; i++) {
+        const t = 0.064 + i * 0.0196;
+        const [x, y, z] = position(t, 0.72, s, 0.075);
+        oval(i % 2 ? G : verdigris, x, y, z, 0.036, 0.055, 0.029, 6, 4, 0.12 * s);
+      }
+      // Each tongue has a concave waist, bevelled centre and swept point.
+      function flame(t0, q0, l, w, k, dir, mat) {
+        surface(
+          mat,
+          5,
+          9,
+          (u, v) => {
+            let a = u * 2 - 1;
+            let wave = sin(pi * v),
+              curl = wave * (0.057 * sin(tau * v + 0.6) * k + 0.021);
+            let across = pow(wave, 0.73) * (1.2 - 0.61 * v) * a;
+            let t = t0 + l * v - 0.013 * across,
+              q = q0 + dir * (curl + 0.027 * v) + w * across;
+            let height = (0.045 + wave * (0.036 + 0.042 * pow(1 - abs(a), 2) + 0.021 * cos(a * 6))) * k;
+            const xyz = position(t, q, s, height);
+            return [...xyz, 0.61 + 0.38 * sin(pi * u) + 0.2 * v];
+          },
+          false
+        );
+      }
+      for (let i = 0; i < 12; i++) {
+        const t = 0.088 + i * 0.069;
+        flame(t, 0.805, 0.106, 0.079, 1, 1, G);
+        flame(t + 0.024, 0.888, 0.088, 0.054, 0.74, 1, R);
+        flame(t + 0.032, 0.775, 0.069, 0.032, 0.81, -1, R);
+      }
+      for (let i = 0; i < 4; i++) {
+        flame(0.793 + i * 0.042, 0.34 + 0.075 * i, 0.086, 0.118, 1.04, 1, G);
+        flame(0.806 + i * 0.042, 0.46 + 0.092 * i, 0.056, 0.074, 0.76, 1, R);
+      }
+    }
+    // Seven small seated reliefs sit in recessed niches on the flame screen.
+    // Use the existing metal batches. None are attached to the detached study.
+    function niche(x, y) {
+      const z = -0.54;
+      oval(B, x, y, z - 0.065, 0.179, 0.243, 0.111, 16, 10);
+      surface(G, 30, 5, (u, v) => {
+        const a = u * tau,
+          b = v * tau,
+          r = 0.018 * cos(b);
+        return [x + (0.164 + r) * sin(a), y + (0.216 + r) * cos(a), z + 0.018 * sin(b)];
+      });
+      oval(G, x, y + 0.065, z + 0.024, 0.088, 0.098, 0.048, 12, 7);
+      oval(B, x, y + 0.075, z + 0.044, 0.07, 0.077, 0.038, 12, 7);
+      oval(G, x, y + 0.071, z + 0.075, 0.048, 0.059, 0.043, 12, 8);
+      oval(A, x, y + 0.118, z + 0.072, 0.042, 0.028, 0.031, 10, 5);
+      oval(G, x, y + 0.142, z + 0.071, 0.019, 0.016, 0.022, 8, 4);
+      body(
+        G,
+        [
+          [y - 0.115, 0.069, 0.038, z + 0.073, 0.71, x],
+          [y - 0.056, 0.063, 0.054, z + 0.07, 0.91, x],
+          [y - 0.008, 0.082, 0.049, z + 0.067, 1, x],
+          [y + 0.009, 0.071, 0.048, z + 0.071, 1, x],
+          [y + 0.026, 0.023, 0.029, z + 0.071, 0.87, x],
+        ],
+        12
+      );
+      for (const s of sides) {
+        oval(R, x + s * 0.08, y - 0.035, z + 0.074, 0.027, 0.055, 0.033, 9, 5, s * 0.31);
+        oval(G, x + s * 0.052, y - 0.092, z + 0.086, 0.069, 0.034, 0.046, 10, 6, s * 0.09);
+        oval(G, x + s * 0.046, y - 0.063, z + 0.117, 0.055, 0.016, 0.019, 9, 5, s * 0.2);
+      }
+      oval(A, x, y - 0.134, z + 0.064, 0.141, 0.022, 0.067, 12, 5);
+      for (let i = -2; i <= 2; i++)
+        oval(
+          G,
+          x + i * 0.044,
+          y - 0.146 + 0.006 * i * i,
+          z + 0.107 - 0.008 * i * i,
+          0.022,
+          0.038,
+          0.018,
+          8,
+          4,
+          0.34 * i
+        );
+    }
+    niche(0, 5.991);
+    for (const s of sides) {
+      niche(s * 0.493, 5.813);
+      niche(s * 0.952, 5.437);
+      niche(s * 1.229, 4.895);
+    }
+    // Set the head disk behind the crown, with alternating chased lotus leaves.
+    function rim(y, r, z, depth, finish) {
+      surface(finish, 78, 6, (u, v) => [
+        sin(tau * u) * (r + depth * cos(v * tau)),
+        y + cos(tau * u) * (r + depth * cos(v * tau)),
+        z + depth * sin(v * tau),
+      ]);
+    }
+    const cy = 4.77;
+    oval([patina, 0x223945], 0, cy, -0.632, 1.043, 1.043, 0.093, 64, 9);
+    for (const [r, z, d, mat] of [
+      [0.872, -0.54, 0.013, G],
+      [0.934, -0.579, 0.035, B],
+      [0.985, -0.562, 0.017, G],
+      [1.031, -0.58, 0.021, G],
+    ])
+      rim(cy, r, z, d, mat);
+    for (let i = 0; i < 42; i++) {
+      const a = (i * tau) / 42;
+      surface(
+        i % 2 ? G : R,
+        8,
+        9,
+        (u, v) => {
+          const w = pow(sin(pi * v), 0.77),
+            b = (2 * u - 1) * 0.082 * w + a;
+          const r = 0.886 + 0.105 * v;
+          const leaf = sin(pi * u) * w;
+          const vein = gauss(u - 0.5, 0.117);
+          return [
+            r * sin(b),
+            cy + r * cos(b),
+            -0.538 + leaf * (0.027 - 0.012 * vein),
+            0.73 + 0.27 * leaf - 0.32 * vein * w,
+          ];
+        },
+        false
+      );
+    }
+    // Fine fillets and open scallops between the green lacquer and the leaves.
+    rim(cy, 0.842, -0.548, 0.005, G);
+    rim(cy, 0.854, -0.547, 0.0035, A);
+    for (let i = 0; i < 24; i++) {
+      surface(
+        [patina, 0xaa7439],
+        16,
+        2,
+        (u, v) => {
+          const b = ((i + u) * tau) / 24;
+          const r = 0.832 - 0.049 * sin(u * pi) ** 0.86 - 0.006 * v;
+          return [r * sin(b), cy + r * cos(b), -0.552, 0.8 + 0.19 * v];
+        },
+        false
+      );
+    }
+  }
+  // Two standing disciples flank the seated figure. Keep the offering table
+  // and all walkable space in front of them unobstructed. Their head, hands,
+  // drapery and pedestals share the existing bronze material batches.
+  if (attendants) for (const side of sides) standing(side);
+  return finish();
+
+  function standing(side) {
+    for (const part of parts) part.standing.push([part.pos.length / 3, side]);
+    const aged = side === 1,
+      height = aged ? 3.485 : 3.426;
+    body(
+      B,
+      [
+        [0, 0.69, 0.57],
+        [0.06, 0.719, 0.59],
+        [0.24, 0.685, 0.56],
+        [0.28, 0.636, 0.54],
+        [0.317, 0.599, 0.482],
+        [0.365, 0, 0],
+      ],
+      study ? 72 : 30,
+      1
+    );
+    for (let j = 0; j < 3; j++)
+      circ(j === 1 ? R : G, 0.069 + j * 0.104, 0.722 - 0.026 * j, 0.592 - 0.024 * j, 0.016, 36);
+    for (const s of sides) oval(G, s * 0.192, 0.385, 0.038, 0.156, 0.088, 0.365, 14, 7);
+    // Narrow-waisted inner robe with flutes softening toward the hem.
+    body(
+      R,
+      [
+        [0.415, 0.47, 0.31],
+        [0.462, 0.507, 0.305],
+        [0.74, 0.48, 0.307],
+        [1.23, 0.453, 0.297],
+        [1.82, 0.415, 0.282],
+        [2.29, 0.431, 0.25],
+        [2.681, 0.434, 0.268],
+        [2.93, 0.445, 0.271],
+        [3.046, 0.334, 0.194],
+        [3.138, 0.198, 0.145],
+        [3.146, 0.121, 0.112],
+      ],
+      study ? 152 : 42,
+      study ? 18 : 8,
+      ([x, y, z], a) => {
+        // Carve the sweeping kasaya folds into the cloth. Let the hems
+        // dissolve around the sides rather than end in detached rods.
+        const front = hermite(clamp01(1.64 * cos(a))),
+          pleat = sin(14 * a + 0.65 * sin(y * 2 + a * 3) + 0.41 * side),
+          w = sin(a),
+          v = y - 0.139 * side * w - 0.188 * w * w;
+        let lap = 0;
+        for (let i = 0; i < 6; i++) {
+          const t = v - 0.624 - 0.233 * i - 0.018 * sin(3 * a + i * 0.85);
+          lap += 0.036 * gauss(t, 0.074) - 0.024 * gauss(t + 0.08, 0.05);
+        }
+        const drape =
+            pleat * 0.026 * (1 - 0.24 * y) * (1 - 0.66 * front) +
+            0.012 * sin(6 * a - side * y - 1.12) * gauss(y - 1.71, 0.77) +
+            front * lap,
+          sway = -0.095 * side * max(0, y - 1.27);
+        return [
+          x + sway + w * drape,
+          y + 0.055 * cos(2 * a + y) - 0.06 * gauss(y - 3.124, 0.219),
+          z + cos(a) * drape,
+          0.88 + drape * 3.5,
+        ];
+      }
+    );
+    const lean = (y) => -0.095 * side * max(0, y - 1.27);
+    for (const s of sides) {
+      const points = [
+        [0.197, 3.021, -0.028],
+        [0.422, 2.873, -0.012],
+        [0.486, 2.55, 0.01],
+        [0.465, 2.264, 0.093],
+        [0.342, 2.24, 0.29],
+        [0.175, 2.428, 0.448],
+        [0.078, 2.547, 0.47],
+      ];
+      const align = (pts) => pts.map(([x, y, z]) => [lean(y) + s * x, y, z]);
+      pipe(
+        R,
+        align(points),
+        (t) =>
+          0.115 +
+          0.092 * sin(t * pi) +
+          0.014 * sin(33 * t) * gauss(t - 0.72, 0.25) +
+          0.007 * gauss(t - 0.962, 0.019),
+        study ? 80 : 30,
+        study ? 32 : 12,
+        1.11
+      );
+      // A turned-back cuff closes each sleeve and conceals the wrist joint.
+      const tip = new V(...align(points).at(-1)),
+        axis = tip
+          .clone()
+          .sub(new V(...align(points).at(-2)))
+          .normalize(),
+        across = new V().crossVectors(axis, new V(0, 0, 1)).normalize(),
+        depth = new V().crossVectors(across, axis).normalize();
+      surface(aged ? A : G, study ? 32 : 12, study ? 12 : 4, (u, v) => {
+        const r = 0.117 - 0.062 * v,
+          a = -sin(tau * u) * r,
+          b = cos(tau * u) * r * 1.11,
+          q = 0.011 * sin(tau * v) - 0.019 * v;
+        return [
+          tip.x + across.x * a + depth.x * b + axis.x * q,
+          tip.y + across.y * a + depth.y * b + axis.y * q,
+          tip.z + across.z * a + depth.z * b + axis.z * q,
+          1 - 0.64 * v,
+        ];
+      });
+      // Soft triangular sleeve suspended from the wrists.
+      const sleeve = (u, v) => {
+        const top = 2.532 - 0.296 * u;
+        const x = 0.095 + 0.479 * u + 0.051 * sin(pi * v) - 0.052 * v;
+        const y = top - v * (0.291 + 0.879 * sin(pi * 0.76 * u) + 0.032 * cos(u * pi * 5));
+        const phase = 19 * u + v * 1.62 + 0.44 * sin(pi * v) * s;
+        const roll =
+          0.042 * sin(phase) -
+          0.012 * cos(2 * phase) +
+          0.012 * sin(3 * v + 7 * u) +
+          0.01 * gauss(v - 0.93, 0.037);
+        const z = 0.529 - 0.313 * u + roll - 0.138 * v;
+        return [s * x + lean(y), y, z, 0.88 + 3.1 * roll - 0.13 * gauss(v - 0.88, 0.024)];
+      };
+      surface(R, study ? 84 : 28, study ? 48 : 12, (u, v) => sleeve(s === 1 ? 1 - u : u, v), false);
+      pipe(
+        G,
+        Array.from({ length: 17 }, (_, j) => sleeve(j / 16, 1).slice(0, 3)),
+        0.013,
+        study ? 72 : 21,
+        study ? 10 : 5
+      );
+      pipe(
+        S,
+        align([
+          [0.132, 2.421, 0.452],
+          [0.083, 2.518, 0.487],
+          [0.046, 2.618, 0.469],
+        ]),
+        (t) => 0.061 - 0.024 * t,
+        study ? 20 : 10,
+        study ? 18 : 6
+      );
+      oval(
+        S,
+        lean(2.672) + s * 0.042,
+        2.641,
+        0.465,
+        0.046,
+        0.109,
+        0.083,
+        study ? 34 : 11,
+        study ? 21 : 7,
+        s * 0.117
+      );
+      for (let j = 0; j < 4; j++) {
+        const z = 0.402 + 0.039 * j,
+          y = 2.841 - [0.011, 0, 0.012, 0.038][j];
+        pipe(
+          S,
+          align([
+            [0.037, 2.674, z],
+            [0.022, 2.737, z - 0.012],
+            [0.0166, y - 0.03, z - 0.026],
+            [0.013, y, z - 0.032],
+          ]),
+          (t) => (0.0197 - 0.0034 * t + 0.0011 * gauss(t - 0.596, 0.091)) * sqrt(max(0, 1 - t ** 12)),
+          study ? 26 : 7,
+          study ? 14 : 5
+        );
+      }
+      pipe(
+        S,
+        align([
+          [0.064, 2.602, 0.442],
+          [0.041, 2.64, 0.37],
+          [0.022, 2.688, 0.366],
+        ]),
+        taper(0.027, 0.26),
+        study ? 21 : 9,
+        study ? 14 : 5
+      );
+      const collar = [
+        [0.142, 3.067, -0.087],
+        [0.178, 3.035, 0.053],
+        [0.172, 3.008, 0.149],
+        [0.136, 2.918, 0.228],
+        [0.051, 2.814, 0.272],
+        [-0.101, 2.685, 0.258],
+        [-0.239, 2.529, 0.177],
+      ];
+      // Two overlapping strips bend into the neck. A flat rolled border
+      // follows the diagonal overlap down to the joined hands.
+      const strip = new T.CatmullRomCurve3(align(collar).map((p) => new V(...p)));
+      surface(
+        aged ? A : R,
+        study ? 60 : 22,
+        study ? 24 : 9,
+        (u, v) => {
+          const t = s < 0 ? 1 - u : u,
+            at = strip.getPoint(t),
+            edge = sin(pi * t) ** 0.72,
+            q = 2 * v - 1,
+            x = at.x + s * 0.061 * edge * q,
+            y = at.y - 0.056 * edge * q,
+            crease = gauss(q + 0.704, 0.153),
+            roll = 0.026 * (1 - q * q) + 0.012 * gauss(q + 0.49, 0.134);
+          return [
+            x,
+            y,
+            at.z + edge * (roll + 0.005 * s - 0.013 * q - 0.021 * q * q),
+            0.842 + 0.16 * (1 - q * q) - 0.42 * crease,
+          ];
+        },
+        false
+      );
+    }
+    // Distinct facial planes share the same relief basis as the principal
+    // image. The elder has hollow temples, higher cheekbones and a narrow
+    // chin. Keep the youth's full cheeks and a softer brow.
+    const h = height,
+      f = aged ? 0.425 : 0.46;
+    body(
+      S,
+      [
+        [2.97, 0.119, 0.124, 0.01, 0.8, lean(2.97)],
+        [3.17, 0.155, 0.14, 0.046, 0.65, lean(h)],
+        [3.361, 0.14, 0.147, 0.058, 0.72, lean(h)],
+      ],
+      study ? 38 : 16,
+      study ? 8 : 3
+    );
+    const mapHead = (x, y, z) => [
+      lean(h) + x * f * (1 + (aged ? -0.069 : 0.022) * gauss(y - 4.221, 0.16)),
+      h + (y - 4.62) * 0.522 - z * 0.139,
+      0.061 + z * 0.48 + (y - 4.62) * 0.123,
+    ];
+    const eye = (t) => eyeLine(t) + (aged ? -0.019 * t * t : 0.001 * sin(pi * t));
+    const arc = (t) => browLine(t) + (aged ? 0.02 - 0.037 * t : -0.009 * sin(pi * t));
+    const lip = (t) => seam(t) + (aged ? -0.015 : 0.004) * t * t;
+    const faceDepth = (x, y) => {
+      const w = abs(x),
+        t = eyeAt(w),
+        fold = y - eye(t),
+        shape = easeEdge(max(0, sin(t * pi)), 0.55),
+        q = lipAt(w);
+      const bed = sculpt(
+        x,
+        y -
+          (eye(t) - eyeLine(t)) * shape * gauss(fold, 0.078) -
+          (lip(q) - seam(q)) * gauss(y - 4.222, 0.057) * gauss(x, 0.19)
+      );
+      const lid =
+        shape *
+        (0.011 * gauss(fold - 0.027, 0.027) -
+          0.005 * gauss(fold + 0.005, 0.018) +
+          0.004 * gauss(fold + 0.036, 0.018));
+      if (!aged)
+        return (
+          bed +
+          lid +
+          0.021 * gauss(w - 0.311, 0.166) * gauss(y - 4.326, 0.163) -
+          0.018 * gauss(w, 0.105) * gauss(y - 4.433, 0.154) +
+          0.013 * gauss(w, 0.22) * gauss(y - 4.119, 0.08)
+        );
+      const jowl = 0.121 + 0.45 * (4.375 - y);
+      const crease = (v) => gauss(y - v + 0.23 * x * x, 0.0125);
+      return (
+        bed +
+        lid -
+        0.0041 * gauss(x, 0.312) * (crease(4.838) + 0.79 * crease(4.895) + 0.43 * crease(4.951)) -
+        0.034 * gauss(w - 0.359, 0.143) * gauss(y - 4.262, 0.121) +
+        0.012 * gauss(w - 0.347, 0.138) * gauss(y - 4.394, 0.085) +
+        0.021 * gauss(x, 0.092) * gauss(y - 4.44, 0.161) -
+        0.012 * gauss(w - jowl, 0.03) * gauss(y - 4.269, 0.084) +
+        0.009 * gauss(w - jowl - 0.041, 0.04) * gauss(y - 4.278, 0.102) +
+        0.017 * gauss(w - 0.207, 0.165) * gauss(y - 4.729, 0.073) -
+        0.012 * gauss(w - 0.222, 0.118) * gauss(fold + 0.07, 0.025) -
+        0.011 * gauss(w, 0.14) * gauss(y - 4.218, 0.041)
+      );
+    };
+    const relief = (x, y) => {
+      const [, w, d, z] = onHead(y);
+      return z + d * sqrt(max(0, 1 - (x / w) ** 2)) + faceDepth(x, y);
+    };
+    const lipTint = [];
+    // Concentrate the walk mesh around the mouth and the eye slits. Use
+    // a round, closed crown and under-chin even when viewed from the rear.
+    surface(S, study ? 280 : 68, study ? 228 : 54, (u, v) => {
+      const a = u * tau - 0.722 * sin(u * tau),
+        level = 4.001 + (v < 0.64 ? 1.01 * v : 0.6464 + (0.6326 * (v - 0.64)) / 0.36),
+        t0 = clamp01((level - 5.08) / 0.2),
+        t1 = t0 + t0 * t0 * (1 - t0),
+        y = t0 ? 5.08 + 0.2 * t1 : level,
+        [, radius, deep, z] = onHead(y),
+        w = t0 ? 0.485 * sqrt(max(0, (1 - t1) * (1 + 0.214 * t1))) : radius,
+        d = t0 ? 0.493 * sqrt(max(0, (1 - t1) * (1 + 0.163 * t1))) : deep,
+        c = cos(a),
+        pole = min(1, v * 54),
+        x = w * sin(a) * pole,
+        X = abs(x),
+        t = eyeAt(X),
+        q = lipAt(X),
+        front = hermite(clamp01(2.8 * c)) * pole,
+        depth = z + d * c * pole + faceDepth(x, y) * front;
+      const shade =
+        0.99 -
+        0.24 * gauss(y - 4.01, 0.066) -
+        front *
+          (0.39 * gauss(y - 4.61, 0.084) * gauss(X - 0.221, 0.147) +
+            0.31 * gauss(y - eye(t), 0.022) * sin(pi * t) +
+            0.43 * gauss(y - 4.33, 0.024) * gauss(x, 0.13) +
+            0.21 * gauss(y - lip(q), 0.031) * gauss(x, 0.148) +
+            0.19 * gauss(y - 4.154, 0.029) * gauss(x, 0.126));
+      const p = skin.col.length;
+      if (q < 1 && front && abs(y - 4.22) < 0.145)
+        lipTint.push([
+          p,
+          front * (aged ? 0.48 : 0.65) * (1 - q * q) * gauss(y - lip(q), aged ? 0.036 : 0.048),
+        ]);
+      return [...mapHead(x, y, depth), shade];
+    });
+    for (const [p, tint] of lipTint) {
+      skin.col[p + 1] *= 1 - 0.74 * tint;
+      skin.col[p + 2] *= 1 - 0.51 * tint;
+    }
+    for (const s of sides) {
+      // Lobule, outer rim, concha and forked inner ridge, in one surface.
+      surface(S, study ? 62 : 16, study ? 52 : 14, (u, v) => {
+        const t = pi * (v - 0.5),
+          a = tau * u,
+          q = s * cos(t) * sin(a),
+          b = sin(t),
+          k = Math.hypot(q, (b - 0.21) / 0.85),
+          hollow = gauss(k, 0.58),
+          rim = gauss(k - 0.837, 0.158),
+          fork = gauss(q - 0.31 * b, 0.19) * gauss(b - 0.27, 0.36),
+          turn = hermite(clamp01(cos(a) * 2.6)) * cos(t),
+          x = s * (0.562 + q * (0.108 + 0.017 * b) + 0.029 * b),
+          y = 4.423 + b * (aged ? 0.243 : 0.224),
+          z =
+            0.063 +
+            cos(t) * 0.082 * cos(a) +
+            0.031 * q +
+            turn * (0.032 * rim - 0.085 * hollow + 0.037 * fork);
+        return [...mapHead(x, y, z), 0.92 + turn * (0.114 * rim - 0.62 * hollow + 0.19 * fork)];
+      });
+      // Enamel and kohl follow the carving even at the two canthi.
+      const inlay = (mat, a, b, n, m, at) => {
+        surface(
+          mat,
+          study ? 3 * n : n,
+          study ? 3 * m : m,
+          (u, v) => {
+            const t = s < 0 ? 1 - u : u,
+              x = a + t * (b - a),
+              [y, bump, tint] = at(t, v);
+            return [...mapHead(s * x, y, relief(x, y) + bump), tint];
+          },
+          false
+        );
+      };
+      const aperture = (t) => max(0, sin(pi * t)) ** 0.81;
+      const opening = aged ? 0.021 : 0.026;
+      const raise = study ? 0.0037 : 0.0081;
+      inlay([patina, 0xac7d47], eyeStart, eyeEnd, 26, 5, (t, v) => {
+        const e = aperture(t),
+          y = eye(t) + opening * (v - 0.41) * e,
+          r = Math.hypot((t - 0.447) / 0.139, (y - eye(0.447) - 0.013) / 0.032),
+          iris = clamp01((1.085 - r) * 6),
+          pupil = clamp01((0.69 - r) * 8);
+        return [
+          y,
+          raise + 0.0019 * e * sin(pi * v),
+          (0.93 - 0.46 * v) * (1 - 0.79 * iris) * (1 - 0.75 * pupil),
+        ];
+      });
+      inlay([dark, 0x45240e], eyeStart, eyeEnd, 26, 2, (t, v) => [
+        eye(t) + (0.59 * opening + 0.007 * v - 0.0012) * aperture(t),
+        raise + 0.002,
+        0.57 + 0.33 * v,
+      ]);
+      inlay([patina, aged ? 0x81572a : 0x684220], 0.05, 0.431, 23, 3, (t, v) => [
+        arc(t) + (v - 0.5) * (aged ? 0.028 : 0.022) * sin(pi * t ** 0.78),
+        raise + 0.0021 * sin(pi * v),
+        0.55 + 0.28 * v + 0.32 * t * t + 1.08 * (2 * v - 1) ** 2,
+      ]);
+      inlay([patina, 0x74401c], 0.045, 0.114, 11, 2, (t, v) => [
+        4.333 + 0.012 * sin(pi * t) + 0.004 * t + 0.009 * (v - 0.5) * sin(pi * t),
+        raise,
+        0.53 + 0.32 * v,
+      ]);
+    }
+    surface(
+      [patina, 0x71371c],
+      study ? 82 : 26,
+      study ? 6 : 2,
+      (u, v) => {
+        const x = 0.193 * (2 * u - 1),
+          y = lip(lipAt(x)) + 0.0064 * sin(pi * u) ** 0.78 * (v - 0.5);
+        return [...mapHead(x, y, relief(x, y) + (study ? 0.0048 : 0.009)), 0.57 + 0.34 * v];
+      },
+      false
+    );
+  }
+
+  function finish() {
+    for (const { mat, pos, col, idx, standing: ranges } of parts) {
+      if (!idx.length) continue;
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+      geometry.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+      // No texture atlas is needed for the bronze. Store the finish in the
+      // spare UV channel so shading does not depend on the colour of a shadow.
+      const uv = new Float32Array((pos.length / 3) * 2);
+      const finish =
+        mat === skin.mat ? 2 : mat === dark.mat ? 3 : mat === metal.mat ? 4 : mat === patina.mat ? 5 : 6;
+      for (let j = 0; j < uv.length; j += 2) uv[j] = finish;
+      geometry.setAttribute('uv', new T.BufferAttribute(uv, 2));
+      geometry.setIndex(idx);
+      geometry.computeVertexNormals();
+      // Baked colour values approximate the warm bounce of the gilded surface and
+      // reduce reflected light in the deeper folds. No shadow texture is needed.
+      const pixels = geometry.attributes.color;
+      const normals = geometry.attributes.normal;
+      const falloff = (d, r) => Math.exp(-((d / r) ** 2));
+      let next = 0,
+        flank = 0;
+      for (let i = 0; i < pixels.count; i++) {
+        while (next < ranges.length && i >= ranges[next][0]) flank = ranges[next++][1];
+        const x = abs(pos[3 * i]),
+          y = pos[3 * i + 1],
+          z = pos[3 * i + 2];
+        const ny = normals.getY(i),
+          nz = normals.getZ(i);
+
+        let a = 1;
+        if (flank) {
+          // Shade under the collar, palms and sleeve folds in the disciple's
+          // own frame. Preserve the same cast wear when it is turned inward.
+          a -= 0.21 * falloff(y - 3.093, 0.079) * falloff(z - 0.134, 0.125);
+          if (mat === metal.mat) {
+            a -= 0.24 * falloff(y - 2.588, 0.316) * falloff(x, 0.302);
+            a -= 0.15 * falloff(y - 0.504, 0.078);
+          }
+        } else if (mat === skin.mat) {
+          if (y > 3.68) {
+            a -= 0.35 * falloff(y - 3.858, 0.085);
+            a -= 0.28 * falloff(y - (4.657 - 0.17 * (x / 0.56) ** 4), 0.083);
+            a -= 0.18 * falloff(x - 0.5, 0.098) * falloff(y - 4.35, 0.61);
+            a -= 0.12 * falloff(x - 0.212, 0.183) * falloff(y - 4.378, 0.045);
+          } else {
+            a -= 0.31 * falloff(y - 2.97 - 0.16 * x, 0.17) * falloff(x, 0.69);
+            a -= 0.31 * falloff(y - 2.07, 0.32) * falloff(x - 0.595, 0.156);
+            a -= 0.27 * falloff(x - 0.579, 0.155) * falloff(y - 3.315, 0.358);
+          }
+        }
+        if (!flank && mat === metal.mat && y > 1.01) {
+          a -= 0.43 * falloff(y - 1.835, 0.091) * falloff(x, 0.99);
+          a -= 0.34 * falloff(y - 1.067, 0.114);
+          a -= 0.22 * falloff(y - 2.059, 0.176) * falloff(x, 0.77);
+          a -= 0.23 * falloff(x - 0.648, 0.064) * falloff(y - 2.755, 0.54);
+          a -= 0.27 * falloff(x - 1.067, 0.122) * falloff(y - 2.79, 0.67);
+        }
+        if (z < -0.7) a -= 0.26 * falloff(x, 0.98) * falloff(y - 3.55, 1.86);
+        if (mat !== dark.mat) {
+          a *= 0.81 + 0.24 * max(0, ny) + 0.19 * max(0, nz) - 0.27 * max(0, -ny);
+          a *= 0.95 + 0.05 * cos(6 * ny + 2 * nz);
+        }
+        let worn =
+          mat === skin.mat || mat === metal.mat || mat === gold.mat
+            ? wearAt(pos[i * 3], y, z, pixels.getX(i), mat === skin.mat, ny, nz)
+            : 0;
+        if (flank) {
+          const local = pos[3 * i];
+          if (mat === skin.mat) {
+            const exposed =
+              falloff(local + 0.207 * flank, 0.212) * falloff(y - (flank === 1 ? 3.362 : 3.303), 0.184);
+            worn *= 0.87 - 0.69 * exposed;
+          } else if (mat === metal.mat) {
+            worn = clamp01(worn * (flank === 1 ? 1.18 : 0.92));
+          }
+          if (!solo) {
+            const c = cos(0.34),
+              s = -flank * sin(0.34);
+            geometry.attributes.position.setXYZ(
+              i,
+              2.754 * flank + c * local + s * z,
+              y,
+              -0.052 - s * local + c * z
+            );
+            const nx = normals.getX(i);
+            normals.setXYZ(i, c * nx + s * nz, ny, -s * nx + c * nz);
+          }
+        }
+        uv[i * 2 + 1] = worn;
+        pixels.setXYZ(
+          i,
+          pixels.getX(i) * a * (1 - 0.58 * worn),
+          pixels.getY(i) * a * (0.81 + 0.19 * a) * (1 - 0.77 * worn),
+          pixels.getZ(i) * a * (0.67 + 0.33 * a) * (1 - 0.82 * worn)
+        );
+      }
+      group.add(new T.Mesh(geometry, mat));
+    }
+    return group;
+  }
 }

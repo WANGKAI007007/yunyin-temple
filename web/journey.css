@@ -957,3 +957,89 @@ html:is([lang='en'], [lang='th']) #course {
     gap: 8px;
   }
 }
+
+/* The figure stays in the same place across the count and motion states. */
+#ceremony[data-stage='4'] #surface {
+  display: flex;
+  flex-direction: row;
+  width: auto;
+  gap: 12px;
+  bottom: max(15px, var(--safe));
+  white-space: nowrap;
+}
+#ceremony[data-stage='4'] .pair {
+  width: auto;
+}
+#ceremony[data-stage='4'] .pair > button {
+  width: auto;
+  padding-inline: clamp(18px, 2vw, 35px);
+}
+#ceremony[data-stage='4'] .counter {
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  padding-inline: 16px;
+}
+#ceremony[data-stage='4'] .bow-view {
+  color: #ffdfa6;
+  border: 1px solid #ffda8f57;
+  border-radius: 28px;
+  background: #1c120ee0;
+  min-height: 43px;
+  padding-inline: 18px;
+  font-size: 15px;
+}
+.direct-bow {
+  margin: 9px auto 0;
+  min-height: 34px;
+  font-size: 16px;
+  color: #f6d497;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+@media (max-width: 830px) and (min-height: 521px) {
+  #ceremony[data-stage='4'] #surface {
+    width: min(95vw, 480px);
+    flex-wrap: wrap;
+    gap: 7px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+  }
+  #ceremony[data-stage='4'] .pair {
+    order: 3;
+    width: 100%;
+  }
+  #ceremony[data-stage='4'] .pair > button {
+    flex: 1;
+    min-height: 43px;
+    padding: 6px 10px;
+    font-size: 16px;
+  }
+  #ceremony[data-stage='4'] .counter,
+  #ceremony[data-stage='4'] .bow-view {
+    min-height: 35px;
+    padding: 6px 13px;
+    font-size: 14px;
+  }
+  #ceremony[data-stage='4'] .counter b {
+    font-size: 16px;
+  }
+  #ceremony[data-stage='4'] #surface:not(:has(.pair)) {
+    bottom: max(42px, 6dvh);
+  }
+}
+@media (max-height: 520px) {
+  #ceremony[data-stage='4'] #surface {
+    max-width: 98%;
+    gap: 6px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  #ceremony[data-stage='4'] .counter,
+  #ceremony[data-stage='4'] .bow-view,
+  #ceremony[data-stage='4'] .pair > button {
+    min-height: 37px;
+    padding: 5px 9px;
+    font-size: 14px;
+  }
+  #ceremony[data-stage='4'] .counter b {
+    font-size: 15px;
+  }
+}

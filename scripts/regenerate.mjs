@@ -3,7 +3,8 @@ import { createServer } from 'node:http';
 import { readFile, readdir } from 'node:fs/promises';
 import { extname } from 'node:path';
 import assert from 'node:assert/strict';
-import { archive, plan } from './capture-plan.mjs';
+import { archive, plan, masks } from './capture-plan.mjs';
+import { extension } from './route-plan.mjs';
 import { views } from '../web/positions.js';
 
 const root = new URL('../', import.meta.url);
@@ -12,13 +13,30 @@ const assets = new Set([
   'scripts/capture.html',
   'scripts/capture-browser.mjs',
   'scripts/capture-plan.mjs',
+  'scripts/route-plan.mjs',
   'web/ma.ttf',
+  'web/plaques.otf',
+  'web/icon.bin',
   'web/bounce.bin',
+  'web/light.bin',
+  'web/surfaces.js',
   'web/scene-settings.js',
   'web/positions.js',
+  'web/precinct.js',
+  'web/figures.js',
+  'web/embroidery.js',
+  'web/diadem.js',
+  'web/sculpture.js',
+  'web/retreat.js',
+  'web/metal.js',
+  'web/halls.js',
+  'web/mountain.js',
+  'web/tiles.js',
   'web/garden.js',
   'web/world.js',
+  'web/architecture.js',
   'web/shaders.js',
+  'web/sky.js',
   'web/three.module.js',
   'web/trees.js',
   'web/pond.js',
@@ -31,6 +49,7 @@ const types = {
   '.js': 'text/javascript',
   '.mjs': 'text/javascript',
   '.ttf': 'font/ttf',
+  '.otf': 'font/otf',
   '.bin': 'application/octet-stream',
 };
 
@@ -81,12 +100,30 @@ async function check() {
     assert.deepEqual(dimensions(buf), [side, side], name);
     images.set(name, buf);
   }
+  const material = masks(views);
+  assert.equal(material.length, 36);
+  for (const { name, side } of material) {
+    const data = await readFile(new URL('web/masks/' + name.slice(4), root));
+    assert.deepEqual(dimensions(data), [side, side], name);
+    images.set(name, data);
+  }
+  const route = extension();
+  assert.equal(route.length, 246);
+  assert.deepEqual(
+    (await readdir(new URL('web/route/', root))).filter((f) => f.endsWith('.webp')).sort(),
+    route.map((job) => job.name.slice('route/'.length)).sort()
+  );
+  for (const { name, side } of route) {
+    const bytes = await readFile(new URL('web/' + name, root));
+    assert.deepEqual(dimensions(bytes), [side, side], name);
+    images.set(name, bytes);
+  }
   const zip = archive(images);
   const end = Buffer.from(await zip.slice(-22).arrayBuffer());
   assert.equal(end.readUInt32LE(0), 0x06054b50);
-  assert.equal(end.readUInt16LE(10), jobs.length);
+  assert.equal(end.readUInt16LE(10), jobs.length + material.length + route.length);
   assert.equal(end.readUInt32LE(12) + end.readUInt32LE(16) + 22, zip.size);
-  console.log('OK · 6 view axes, 86 panorama names, dimensions and ZIP structure');
+  console.log('OK · 23 viewpoints, 278 panorama faces, 90 material masks, dimensions and ZIP structure');
 }
 
 function serve() {

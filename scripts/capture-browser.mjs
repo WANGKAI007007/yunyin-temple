@@ -1,4 +1,5 @@
-import { archive, plan } from './capture-plan.mjs';
+import { archive, plan, masks } from './capture-plan.mjs';
+import { extension } from './route-plan.mjs';
 
 const $ = (id) => document.getElementById(id);
 const say = (message) => {
@@ -21,15 +22,29 @@ async function init() {
     gl.getParameter(gl.MAX_TEXTURE_SIZE)
   );
   if (limit < 3072) throw Error('图形设备无法生成 3072 像素的正面图。');
-  const font = new FontFace('Temple', 'url(/web/ma.ttf)');
-  document.fonts.add(await font.load());
+  for (const [family, path] of [
+    ['Temple', 'ma.ttf'],
+    ['Plaques', 'plaques.otf'],
+  ]) {
+    const font = new FontFace(family, 'url(/web/' + path + ')');
+    document.fonts.add(await font.load());
+  }
+  const icon = await fetch('/web/icon.bin');
+  if (!icon.ok) throw Error('未能读取 icon.bin');
+  const scan = await icon.arrayBuffer();
   let bounce = null;
   if (useBakedShading) {
     const response = await fetch('/web/bounce.bin');
     if (!response.ok) throw Error('未能读取 bounce.bin');
     bounce = new Uint8Array(await response.arrayBuffer());
   }
-  return garden(canvas, gl, bounce);
+  let lightData;
+  if (useBakedShading) {
+    const res = await fetch('/web/light.bin');
+    if (!res.ok) throw Error('未能读取 light.bin');
+    lightData = new Uint8Array(await res.arrayBuffer());
+  }
+  return garden(canvas, gl, bounce, scan, lightData);
 }
 
 function encode(quality) {
@@ -57,6 +72,9 @@ async function capture(hallOnly) {
   try {
     const { views } = await import('../web/positions.js');
     const jobs = plan(views).filter((job) => !hallOnly || job.id === 1);
+    if (!hallOnly) jobs.push(...masks(views), ...extension());
+    // Resize the WebGL framebuffer only once per resolution.
+    jobs.sort((a, b) => a.side - b.side);
     const images = new Map();
     renderer ??= await init();
     $('meter').max = jobs.length;
@@ -71,7 +89,9 @@ async function capture(hallOnly) {
         throw Error('图形缓冲区尺寸不符，请关闭其他图形应用后重试。');
       renderer.render(camera, 0, night, true);
       if (!renderer.valid()) throw Error('WebGL 渲染失败，请刷新此页后重试。');
-      images.set(name, new Uint8Array(await encode(side === 3072 ? 0.89 : 0.86)));
+      const quality =
+        side === 3072 ? 0.89 : side === 624 ? 0.78 : side === 480 || side === 768 ? 0.92 : 0.86;
+      images.set(name, new Uint8Array(await encode(quality)));
       $('meter').value = images.size;
     }
     if (cancelled) return say('已取消。未修改仓库文件。');

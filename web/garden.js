@@ -1,8 +1,23 @@
+import { lightField, leafField, surfaceField, mapWidth, mapHeight } from './surfaces.js';
+import { partition } from './tiles.js';
 import * as T from './three.module.js';
 import { build } from './world.js';
 import * as src from './shaders.js';
 
-export function garden(canvas, gl, bounce) {
+// Waterline heights must agree with the pond plane and the upper face of
+// the gate stream. The two regions share one colour target. Skip the extra
+// scene pass when neither surface is visible or when exporting a weather mask.
+const pond = new T.Box3(new T.Vector3(-13.1, -0.35, 7.9), new T.Vector3(13.1, -0.33, 20.1));
+const brook = new T.Box3(new T.Vector3(12.2, 0, 63.9), new T.Vector3(19.8, 0.024, 76.1));
+export function waterPlane(c, frustum) {
+  if (c.seasonIndex !== 5) {
+    if (c.z > -16 && c.z < 37 && frustum.intersectsBox(pond)) return -0.34;
+    if (c.x > 7 && c.z > 60 && frustum.intersectsBox(brook)) return 0.023;
+  }
+  return null;
+}
+
+export function garden(canvas, gl, bounce, scan, lightData) {
   const { cos, sin, PI } = Math;
   const G = gl,
     bind = (i, tex) => {
@@ -99,7 +114,23 @@ export function garden(canvas, gl, bounce) {
     G.UNSIGNED_BYTE,
     new Uint8Array([255, 255, 255, 255])
   );
-  const batches = build(bounce).map((b) => {
+  function reliefTexture(data, w, h, repeat) {
+    let tex = tex2d();
+    G.texImage2D(G.TEXTURE_2D, 0, G.RGBA, w, h, 0, G.RGBA, G.UNSIGNED_BYTE, data);
+    G.generateMipmap(G.TEXTURE_2D);
+    G.texParameteri(G.TEXTURE_2D, G.TEXTURE_MIN_FILTER, G.LINEAR_MIPMAP_LINEAR);
+    if (repeat)
+      for (const p of [G.TEXTURE_WRAP_S, G.TEXTURE_WRAP_T]) G.texParameteri(G.TEXTURE_2D, p, G.REPEAT);
+    return tex;
+  }
+  const packed = build(bounce, scan);
+  const field = lightField(lightData, packed);
+  const floorMap = field ? reliefTexture(field, mapWidth, mapHeight, false) : white;
+  const relief = surfaceField();
+  const reliefMap = reliefTexture(relief, 256, 256, true);
+  const goldLeaf = reliefTexture(leafField(relief), 256, 256, true);
+  const batches = packed.map((b) => {
+    const regions = partition(b);
     const vao = G.createVertexArray();
     G.bindVertexArray(vao);
     for (let [kind, buf] of [
@@ -125,13 +156,13 @@ export function garden(canvas, gl, bounce) {
     }
     let count = b.idx.length;
     b.pack = b.idx = b.im = null;
-    return { key: b.key, tex, vao, count };
+    return { key: b.key, tex, vao, count, regions };
   });
   const phone = matchMedia('(pointer:coarse)').matches || innerWidth < 740;
-  const sun = new T.OrthographicCamera(-32, 32, 32, -32, 0.01, 140.01);
-  sun.position.set(0.82, 0.91, 0.53).normalize().multiplyScalar(70);
-  sun.position.z += 6;
-  sun.lookAt(0, 0, 6);
+  const sun = new T.OrthographicCamera(-80, 80, 78, -78, 0.01, 246);
+  sun.position.set(0.82, 0.91, 0.53).normalize().multiplyScalar(118);
+  sun.position.z += 1;
+  sun.lookAt(0, 0, 1);
   sun.updateMatrixWorld();
   const light = sun.projectionMatrix.clone().multiply(sun.matrixWorldInverse);
   const size = Math.min(phone ? 1536 : 2560, G.getParameter(G.MAX_TEXTURE_SIZE)),
@@ -142,8 +173,11 @@ export function garden(canvas, gl, bounce) {
     G.viewport(0, 0, buf.w, buf.h);
     G.clear(G.COLOR_BUFFER_BIT | G.DEPTH_BUFFER_BIT);
   };
-  function draw(u, mode) {
+  const frustum = new T.Frustum(),
+    eye = new T.Vector3();
+  function draw(u, mode, transparent = false) {
     for (let b of batches) {
+      if (mode !== 2 && (b.key === 'water' || b.key === 'glow') !== transparent) continue;
       if ((mode && b.key === 'water') || (mode && b.key === 'swim') || (mode === 2 && b.key === 'glow'))
         continue;
       if (b.key === 'water' || b.key === 'glow') {
@@ -155,7 +189,13 @@ export function garden(canvas, gl, bounce) {
       bind(0, b.tex);
       G.uniform1i(u.painted, b.tex === white ? 0 : 1);
       G.bindVertexArray(b.vao);
-      G.drawElements(G.TRIANGLES, b.count, G.UNSIGNED_INT, 0);
+      if (b.regions && mode !== 2) {
+        const radius = eye.y > 17 ? 128 : mode ? 42 : 69;
+        for (const reg of b.regions) {
+          if (frustum.intersectsBox(reg.bounds) && reg.bounds.distanceToPoint(eye) < radius)
+            G.drawElements(G.TRIANGLES, reg.count, G.UNSIGNED_INT, reg.offset);
+        }
+      } else G.drawElements(G.TRIANGLES, b.count, G.UNSIGNED_INT, 0);
     }
     G.depthMask(true);
     G.disable(G.BLEND);
@@ -174,7 +214,6 @@ export function garden(canvas, gl, bounce) {
   draw(du, 2);
   bind(1, shadow.tex);
   const flip = new T.Matrix4().makeScale(1, -1, 1);
-  flip.setPosition(0, -0.68, 0);
   const cam = new T.PerspectiveCamera(57, 1, 0.055, 166),
     vp = new T.Matrix4(),
     inv = new T.Matrix4(),
@@ -183,6 +222,7 @@ export function garden(canvas, gl, bounce) {
     u = P.u;
   let mirror,
     ratio = 1,
+    previousPlane = null,
     lastReflect = -1000;
   // Exact pixel sizes are reserved for the offline panorama exporter.
   function resize(w, h, exact = false) {
@@ -208,23 +248,29 @@ export function garden(canvas, gl, bounce) {
     cam.projectionMatrix.elements[8] = c.shift || 0;
     cam.updateMatrixWorld();
     matrix.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
-    const reflect = changed || t - lastReflect > 0.25;
-    if (reflect) lastReflect = t;
+    frustum.setFromProjectionMatrix(matrix);
+    const waterline = waterPlane(c, frustum);
+    const reflect =
+      waterline !== null && (changed || previousPlane !== waterline || t - lastReflect > 0.25);
+    if (reflect) {
+      flip.setPosition(0, 2 * waterline, 0);
+      lastReflect = t;
+    }
+    previousPlane = waterline;
     for (let k = reflect ? 1 : 0; k >= 0; k--) {
       vp.copy(matrix);
       if (k) vp.multiply(flip);
-      const y = k ? -c.y - 0.68 : c.y,
+      const y = k ? 2 * waterline - c.y : c.y,
         buf = k ? mirror : main;
       pass(buf);
-      G.useProgram(S.p);
-      const su = S.u;
-      setm(su.inv, inv.copy(vp).invert());
-      G.uniform3f(su.eye, c.x, y, c.z);
-      G.uniform1f(su.night, night);
-      G.uniform1f(su.t, t);
-      G.drawArrays(G.TRIANGLES, 0, 3);
       G.useProgram(P.p);
       bind(2, k ? white : mirror.tex);
+      bind(3, floorMap);
+      bind(4, reliefMap);
+      bind(5, goldLeaf);
+      G.uniform1i(u.goldLeaf, 5);
+      G.uniform1i(u.floorMap, 3);
+      G.uniform1i(u.reliefMap, 4);
       setm(u.vp, vp);
       setm(u.light, light);
       G.uniform3f(u.eye, c.x, y, c.z);
@@ -237,9 +283,25 @@ export function garden(canvas, gl, bounce) {
       G.uniform1i(u.shadowtex, 1);
       G.uniform1i(u.mirror, 2);
       G.uniform1f(u.night, night);
+      G.uniform1i(u.season, c.seasonIndex || 0);
       G.uniform1f(u.px, 1 / size);
       G.uniform1i(u.flip, k);
+      G.uniform1f(u.waterline, waterline ?? -100);
+      frustum.setFromProjectionMatrix(vp);
+      eye.set(c.x, y, c.z);
       draw(u, k);
+      // Resolve the more expensive sky only on uncovered pixels. A second
+      // pass draws the translucent pond and lamp halos over that background.
+      G.useProgram(S.p);
+      const su = S.u;
+      setm(su.inv, inv.copy(vp).invert());
+      G.uniform3f(su.eye, c.x, y, c.z);
+      G.uniform1f(su.night, night);
+      G.uniform1i(su.season, c.seasonIndex || 0);
+      G.uniform1f(su.t, t);
+      G.drawArrays(G.TRIANGLES, 0, 3);
+      G.useProgram(P.p);
+      draw(u, k, true);
     }
   }
   return {
