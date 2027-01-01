@@ -36,7 +36,7 @@ const newRecord = () => ({ step: 0, bows: 0, page: 0, reading: false, prayed: fa
 export function riteBook(notify = () => {}) {
   const records = new Map();
   const visit = (id) => {
-    if (!Object.hasOwn(riteLimits, id)) throw RangeError('Unknown hall');
+    if (!Object.prototype.hasOwnProperty.call(riteLimits, id)) throw RangeError('Unknown hall');
     if (!records.has(id)) records.set(id, newRecord());
     return records.get(id);
   };

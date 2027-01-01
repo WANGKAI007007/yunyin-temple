@@ -20,7 +20,7 @@ const palms = {
   ],
 };
 export function detailsFor(key, view) {
-  if (!Object.hasOwn(palms, key)) return [];
+  if (!Object.prototype.hasOwnProperty.call(palms, key)) return [];
   if (view === 2) return [['法器', 'Object', null], ...palms[key]];
   if (view === 3) {
     const s = key !== 'king2' ? -1 : 1;
@@ -33,7 +33,7 @@ export function detailsFor(key, view) {
   return [];
 }
 export function guardianPose(key, view, detail = 0) {
-  if (!Object.hasOwn(palms, key)) return null;
+  if (!Object.prototype.hasOwnProperty.call(palms, key)) return null;
   if (view === 0) return [0, 2.931, 0.272, 1.065, 1.065, -0.145, -0.16];
   if (view === 1) return [0, 1.811, 0, 4.077, 3.37, -0.082, -0.057];
   const options = detailsFor(key, view);

@@ -46,7 +46,7 @@ export function closeupPose(id, aspect, view = 'detail') {
       robe: [0.216, 26, 0.284],
     };
     const key = view === true ? 'group' : view;
-    if (Object.hasOwn(settings, key)) {
+    if (Object.prototype.hasOwnProperty.call(settings, key)) {
       const [elevation, minimum, halfSpan] = settings[key];
       const required = (360 / Math.PI) * Math.atan(halfSpan / Math.max(0.01, aspect));
       return {

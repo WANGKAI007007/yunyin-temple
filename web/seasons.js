@@ -160,7 +160,7 @@ export function drawSeason(ctx, camera, t, season, nightAmount, reduce, active, 
   const throughGate = c.z > 24 && c.z < 29 && abs(c.x) < 7.53 && cos(c.yaw) > 0;
   const open = aerial || throughGate ? 1 : clip(eaves(c.x, c.z) * 1.8);
   if (!open || !w || !h) return;
-  const [tint, noon, dusk, speed, wind, count] = Object.hasOwn(climate, season)
+  const [tint, noon, dusk, speed, wind, count] = Object.prototype.hasOwnProperty.call(climate, season)
     ? climate[season]
     : climate.clear;
   const rain = season === 'summer',

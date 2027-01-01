@@ -197,13 +197,83 @@ function select(attr, value) {
     b.setAttribute('aria-pressed', String(b.dataset[attr] === String(value)))
   );
 }
+// Motion is opt-in even for first visits. Leave devotional, linked detail
+// and reduced-motion views still until the visitor explicitly starts it.
+const spin = $('spin');
+let spinning = false,
+  timer,
+  previous = 0,
+  pendingFrame = false;
+function spinState(active) {
+  spinning = active;
+  spin.setAttribute('aria-pressed', String(active));
+  spin.querySelector('span').textContent = active
+    ? text('暂停旋转', 'Pause')
+    : text('自动旋转', 'Rotate');
+  clearTimeout(timer);
+  if (active) {
+    previous = performance.now();
+    schedule(true);
+  } else schedule();
+}
+function stopSpin() {
+  if (spinning) spinState(false);
+}
+spin.onclick = () => {
+  if (!quiet && group && status.hidden) spinState(!spinning);
+};
+document.addEventListener(
+  'pointerdown',
+  (e) => {
+    if (!spin.contains(e.target)) stopSpin();
+  },
+  true
+);
+document.addEventListener(
+  'keydown',
+  (e) => {
+    if (e.target !== spin || !['Enter', ' '].includes(e.key)) stopSpin();
+  },
+  true
+);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopSpin();
+});
+window.addEventListener('blur', stopSpin);
+function failed(index) {
+  stopSpin();
+  pendingFrame = false;
+  spin.hidden = true;
+  status.hidden = false;
+  status.textContent = text('暂时无法显示这尊造像。', 'Could not display this sculpture.');
+  const retry = document.createElement('button');
+  retry.textContent = text('重新载入', 'Retry');
+  retry.onclick = () => choose(index);
+  status.append(retry);
+}
 function fallback() {
-  renderer?.dispose();
+  stopSpin();
+  try {
+    renderer?.dispose();
+  } catch {}
+
   renderer = null;
   const empty = document.createElement('canvas');
   canvas.replaceWith(empty);
   canvas = empty;
-  if (group) software = cpu(T, group, !!works[work]?.size, canvas);
+  if (group) {
+    try {
+      software = cpu(T, group, !!works[work]?.size, canvas);
+      if (status.hidden) {
+        status.hidden = false;
+        pendingFrame = true;
+        status.textContent = text('正在切换兼容显示…', 'Switching display mode…');
+      }
+    } catch {
+      failed(work);
+      return;
+    }
+  }
   schedule();
 }
 try {
@@ -213,7 +283,10 @@ try {
       renderer = new T.WebGLRenderer({ canvas, context, antialias: true, alpha: true });
       canvas.addEventListener('webglcontextlost', fallback, { once: true });
       renderer.debug.onShaderError = () => {
-        if (renderer) requestAnimationFrame(fallback);
+        if (renderer)
+          requestAnimationFrame(() => {
+            if (renderer) fallback();
+          });
       };
     }
   }
@@ -222,15 +295,41 @@ try {
 }
 function schedule(drag = false) {
   moving = drag;
-  if (drag) {
-    clearTimeout(settle);
+  clearTimeout(settle);
+  if (drag && !spinning) {
     settle = setTimeout(() => schedule(), 140);
   }
   if (queued || !group) return;
   queued = true;
   requestAnimationFrame(() => {
     queued = false;
-    draw();
+    try {
+      const now = performance.now();
+      if (spinning) {
+        azimuth = (azimuth + Math.min(230, now - previous) * 0.00032) % (2 * Math.PI);
+        previous = now;
+      }
+      if (!draw()) return;
+      if (pendingFrame) {
+        status.hidden = true;
+        pendingFrame = false;
+        spin.hidden = quiet;
+      }
+      if (spinning) {
+        // Wait for the previous paint. The software path must leave the
+        // main thread free to handle touch gestures between frames.
+        clearTimeout(timer);
+        timer = setTimeout(
+          () => {
+            if (spinning) schedule(true);
+          },
+          renderer ? 20 : 135
+        );
+      }
+    } catch {
+      if (renderer) fallback();
+      else failed(work);
+    }
   });
 }
 function draw() {
@@ -238,9 +337,9 @@ function draw() {
     h = frame.clientHeight;
   if (!w || !h || !group) return;
   const [x, y, z, vspan, width] = pose();
-  const compact = window.matchMedia(
-    '(max-width:740px) and (max-aspect-ratio:6/5),(max-aspect-ratio:4/5)'
-  ).matches;
+  const compact =
+    window.matchMedia?.('(max-width:740px) and (max-aspect-ratio:6/5),(max-aspect-ratio:4/5)')
+      ?.matches ?? w < 740;
   const reserve = quiet ? 0 : compact ? Math.min(60, h * 0.21) : 0;
   const span = Math.max((vspan * h) / (h - reserve), (width * h) / w) / zoom;
   const shift = (span * reserve) / (2 * h);
@@ -264,11 +363,14 @@ function draw() {
       rh = Math.max(1, Math.round(h * ratio));
     if (canvas.width !== rw || canvas.height !== rh) renderer.setSize(rw, rh, false);
     try {
+      if (renderer.getContext().isContextLost()) throw Error('WebGL context lost');
       renderer.render(scene, angles);
     } catch {
       fallback();
+      return false;
     }
   } else software(angles, clay, moving, rake);
+  return true;
 }
 function preset(keepAngle = false) {
   if (work < 0) return;
@@ -316,9 +418,19 @@ function release() {
   group = null;
 }
 async function choose(index) {
+  stopSpin();
+  spin.hidden = true;
+  pendingFrame = false;
   const id = ++request;
   abort?.abort();
-  abort = new AbortController();
+  const controller = (abort = new AbortController());
+  const slow = setTimeout(() => {
+    if (id === request) status.textContent = text('仍在载入，请稍候…', 'Still loading…');
+  }, 3600);
+  const timeout = setTimeout(
+    () => controller.abort(),
+    works[index].size || works[index].key === 'zen' ? 22000 : 8000
+  );
   const w = works[index];
   const hush = quiet && !!w.hall;
   const geometryKey = hush && w.key === 'yunyin' ? 'shrine' : w.key;
@@ -333,6 +445,10 @@ async function choose(index) {
       (w.eyes || w.relief) && w.key !== 'zen'
         ? await readScan({ key: geometryKey + '.ao' }, abort.signal).catch(() => null)
         : null;
+    if (id !== request) return;
+    clearTimeout(slow);
+    status.textContent = text('正在塑造细节…', 'Preparing details…');
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     if (id !== request) return;
     const next = w.size ? scanMesh(T, mesh, w) : modelFor(geometryKey, mesh);
     if (shadow) applyStudyLight(next, new Uint8Array(shadow));
@@ -387,10 +503,13 @@ async function choose(index) {
     apply();
     if (quiet || guardian || (first && view !== 0)) preset();
     else preset(true);
-    status.hidden = true;
+    pendingFrame = true;
+    status.textContent = text('正在绘制…', 'Rendering…');
   } catch (error) {
-    if (id !== request) return;
-    status.textContent = text('造像加载失败，点缩略图重试。', 'Load failed. Tap a thumbnail to retry.');
+    if (id === request) failed(index);
+  } finally {
+    clearTimeout(slow);
+    clearTimeout(timeout);
   }
 }
 function zoomTo(value, drag = false) {
@@ -408,6 +527,7 @@ $('minus').onclick = () => zoomTo(zoom / 1.22);
 const collection = $('collection');
 function quietLayout() {
   document.body.classList.toggle('shrine', quiet);
+  spin.hidden = quiet || !status.hidden;
   $('still').hidden = !works[work].hall;
   $('still').setAttribute('aria-pressed', String(quiet));
   $('stillLabel').textContent = quiet ? text('退出静观', 'Exit') : text('静观', 'Still');
@@ -510,6 +630,7 @@ all('[data-view]').forEach(
 frame.addEventListener(
   'wheel',
   (e) => {
+    stopSpin();
     e.preventDefault();
     zoomTo(zoom * Math.exp(-Math.sign(e.deltaY) * Math.min(0.22, Math.abs(e.deltaY) * 0.002)), true);
   },
@@ -517,7 +638,8 @@ frame.addEventListener(
 );
 frame.oncontextmenu = (e) => e.preventDefault();
 frame.onpointerdown = (e) => {
-  frame.setPointerCapture(e.pointerId);
+  if (status.contains(e.target)) return;
+  frame.setPointerCapture?.(e.pointerId);
   fingers.set(e.pointerId, [e.clientX, e.clientY]);
 };
 frame.onpointermove = (e) => {
@@ -587,7 +709,12 @@ window.addEventListener('keydown', (e) => {
   }
   e.preventDefault();
 });
-new ResizeObserver(() => schedule()).observe(frame);
+if (typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => schedule(spinning)).observe(frame);
+} else {
+  window.addEventListener('resize', () => schedule(spinning));
+  window.addEventListener('orientationchange', () => schedule(spinning));
+}
 if (params.get('catalog') === 'ming') openCatalog();
 else if (params.get('list') === 'all') {
   collection.showModal();

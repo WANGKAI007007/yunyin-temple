@@ -1182,7 +1182,7 @@ function castGroup({ attendants = false, backdrop = true, study = false, inspect
     }
   }
   // Keep even spacing as the first row turns down behind the ears.
-  for (let a = 0; a < pi; ) {
+  for (let a = 0; a < pi;) {
     const f = (hairline(a) - 4.85) / 0.444;
     curl(f, a, a * 10, -12);
     if (a) curl(f, -a, a * 10, -12);
@@ -1503,10 +1503,11 @@ function castGroup({ attendants = false, backdrop = true, study = false, inspect
         1.11
       );
       // A turned-back cuff closes each sleeve and conceals the wrist joint.
-      const tip = new V(...align(points).at(-1)),
+      const aligned = align(points),
+        tip = new V(...aligned[aligned.length - 1]),
         axis = tip
           .clone()
-          .sub(new V(...align(points).at(-2)))
+          .sub(new V(...aligned[aligned.length - 2]))
           .normalize(),
         across = new V().crossVectors(axis, new V(0, 0, 1)).normalize(),
         depth = new V().crossVectors(across, axis).normalize();

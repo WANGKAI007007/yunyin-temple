@@ -29,6 +29,15 @@ const { PI, sin, cos, abs, hypot, max, min } = Math,
   sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export { walkable };
+
+// A stalled model request must not hold the visitor behind the loading screen.
+export function withDeadline(operation, ms) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Scene load timed out')), ms);
+  });
+  return Promise.race([operation, timeout]).finally(() => clearTimeout(timer));
+}
 const codeFor = (n, isNight) => (n >= 7 ? 'r' : '') + n + (isNight ? '1' : '0');
 
 export function start(available, settings) {
@@ -330,8 +339,7 @@ export function start(available, settings) {
       const crop = { detail: 'face', hands: 'hands', robe: 'robe', group: 'full' }[view] || 'face';
       const subject = active === 1 ? 'yunyin' : active === 9 ? view : ids[active];
       studio.href = './bronze.html?work=' + subject + '&lang=' + lang + '&view=' + crop;
-      studio.textContent =
-        active === 1 || active === 9 ? '3D' : lang === 'en' ? '3D study' : '三维近观';
+      studio.textContent = active === 1 || active === 9 ? '3D' : lang === 'en' ? '3D study' : '三维近观';
       studio.title = lang === 'en' ? 'Rotate the sculptures in 3D' : '三维造像近观与馆藏对照';
       studio.setAttribute('aria-label', studio.title);
     }
@@ -468,7 +476,7 @@ export function start(available, settings) {
   }
   async function fetchCube(index, isNight) {
     const code = codeFor(index, isNight);
-    return faceID === code && cube ? cube : loadPano(code);
+    return faceID === code && cube ? cube : withDeadline(loadPano(code), 18000);
   }
   function showCube(next) {
     cube = next;
@@ -637,11 +645,7 @@ export function start(available, settings) {
     return hypot(a.x - b.x, a.y - b.y);
   }
   function setZoom(z) {
-    zoom = clamp(
-      z,
-      detail ? 0.62 : observing ? 0.34 : 0.54,
-      min(detail ? 2.5 : 1.4, 102 / defaultFov)
-    );
+    zoom = clamp(z, detail ? 0.62 : observing ? 0.34 : 0.54, min(detail ? 2.5 : 1.4, 102 / defaultFov));
     c.fov = defaultFov * zoom;
   }
   on(walk, 'pointerdown', (e) => {
@@ -743,7 +747,7 @@ export function start(available, settings) {
     let code = e.code;
     if (detail && (active === 1 || active === 9) && /^Digit[1-4]$/.test(code)) {
       e.preventDefault();
-      const i = Number(code.at(-1)) - 1;
+      const i = Number(code.slice(-1)) - 1;
       frameStudy(active === 9 ? 'king' + i : hallStudy[i]);
       return;
     }
@@ -762,11 +766,7 @@ export function start(available, settings) {
       if (code.startsWith('Arrow')) {
         e.preventDefault();
         c.yaw += 0.032 * ((code === 'ArrowRight') - (code === 'ArrowLeft'));
-        c.pitch = clamp(
-          c.pitch + 0.032 * ((code === 'ArrowUp') - (code === 'ArrowDown')),
-          -1.43,
-          1.43
-        );
+        c.pitch = clamp(c.pitch + 0.032 * ((code === 'ArrowUp') - (code === 'ArrowDown')), -1.43, 1.43);
       }
       return;
     }
@@ -775,8 +775,7 @@ export function start(available, settings) {
       stopWalking();
       keys.add(code);
       hideHint();
-      if (!live && !e.repeat && /Key[WS]|Up|Down/.test(code))
-        visitStep(/KeyW|Up/.test(code) ? 1 : -1);
+      if (!live && !e.repeat && /Key[WS]|Up|Down/.test(code)) visitStep(/KeyW|Up/.test(code) ? 1 : -1);
     }
     if (/^Digit[1-5]$/.test(code)) go(Number(code.slice(-1)) - 1);
   });
@@ -920,8 +919,7 @@ export function start(available, settings) {
           ? Math.atan2(v < 2 ? -5.05 : 5.05, c.z - (v % 2 ? 35.75 : 40.25))
           : views[current][3];
       const gain = reduce ? 1 : min(1, dt * 7);
-      const settle = (now, goal) =>
-        Math.abs(now - goal) < 0.00035 ? goal : now + (goal - now) * gain;
+      const settle = (now, goal) => (Math.abs(now - goal) < 0.00035 ? goal : now + (goal - now) * gain);
       c.yaw = settle(c.yaw, yaw);
       c.pitch = settle(
         c.pitch,
@@ -960,13 +958,16 @@ export function start(available, settings) {
   }
   async function fallback() {
     if (detail) observe(false);
-    if (live && ready && !rites.active && !journey.active && current !== 4)
-      current = placeAt(c.x, c.z);
+    if (live && ready && !rites.active && !journey.active && current !== 4) current = placeAt(c.x, c.z);
     live = null;
     real.style.opacity = 0;
     stopWalking();
     const id = ++revision;
     try {
+      if (!ready)
+        $('boot-state').textContent = locale.startsWith('zh')
+          ? '正在载入轻量全景…'
+          : 'Loading panorama…';
       const obj = await fetchCube(current, night);
       if (revision !== id || live) return;
       locate(current);
@@ -976,19 +977,30 @@ export function start(available, settings) {
       lock = false;
       walk.classList.remove('fade');
     } catch {
-      if (live) return;
-      $('boot').innerHTML = '<p>' + tr.fail + '</p><button id="reload">' + tr.reload + '</button>';
+      if (live || revision !== id) return;
+      $('boot-state').textContent = tr.fail;
+      $('reload-entry').textContent = tr.reload;
+      $('boot').classList.add('problem');
       $('boot').hidden = false;
       $('boot').style.opacity = 1;
       $('boot').style.pointerEvents = 'auto';
-      $('reload').onclick = () => location.reload();
     }
   }
   async function init() {
+    const lite = new URL(location.href);
+    lite.searchParams.set('view', 'panorama');
+    lite.searchParams.set('start', ids[current]);
+    lite.searchParams.set('lang', locale);
+    if (night) lite.searchParams.set('night', '1');
+    else lite.searchParams.delete('night');
+    $('light-entry').href = lite.href;
+    $('light-entry').hidden = params.get('view') === 'panorama';
+    $('boot-state').textContent = locale.startsWith('zh') ? '正在载入寺院…' : 'Opening the temple…';
     locate(current);
     resize();
     setLabels();
     requestAnimationFrame(frame);
+    const opening = revision;
     let gl = null;
     try {
       if (params.get('view') !== 'panorama')
@@ -1010,27 +1022,31 @@ export function start(available, settings) {
       fallback();
     });
     try {
-      const [lib, , bounce, scan, lightData] = await Promise.all([
-        import('./garden.js'),
-        document.fonts.load('32px Temple', '大雄宝殿'),
-        useBakedShading
-          ? fetch('./bounce.bin')
-              .then((r) => r.arrayBuffer())
-              .then((b) => new Uint8Array(b))
-              .catch(() => null)
-          : null,
-        fetch('./icon.bin').then((r) => {
-          if (!r.ok) throw Error('Statue unavailable');
-          return r.arrayBuffer();
-        }),
-        useBakedShading
-          ? fetch('./light.bin')
-              .then((r) => (r.ok ? r.arrayBuffer() : null))
-              .then((b) => (b ? new Uint8Array(b) : null))
-              .catch(() => null)
-          : null,
-        document.fonts.load('32px Plaques', '弥勒殿'),
-      ]);
+      const [lib, , bounce, scan, lightData] = await withDeadline(
+        Promise.all([
+          import('./garden.js'),
+          document.fonts.load('32px Temple', '大雄宝殿'),
+          useBakedShading
+            ? fetch('./bounce.bin')
+                .then((r) => r.arrayBuffer())
+                .then((b) => new Uint8Array(b))
+                .catch(() => null)
+            : null,
+          fetch('./icon.bin').then((r) => {
+            if (!r.ok) throw Error('Statue unavailable');
+            return r.arrayBuffer();
+          }),
+          useBakedShading
+            ? fetch('./light.bin')
+                .then((r) => (r.ok ? r.arrayBuffer() : null))
+                .then((b) => (b ? new Uint8Array(b) : null))
+                .catch(() => null)
+            : null,
+          document.fonts.load('32px Plaques', '弥勒殿'),
+        ]),
+        12000
+      );
+      if (opening !== revision) return;
       const scene = lib.garden(real, gl, bounce, scan, lightData);
       scene.resize(w, h);
       nightAmount = Number(night);
@@ -1043,7 +1059,7 @@ export function start(available, settings) {
       exitBoot();
     } catch (error) {
       console.warn(error);
-      await fallback();
+      if (opening === revision) await fallback();
     }
   }
   if (params.get('start') === 'altar') {

@@ -769,3 +769,75 @@ html:is([lang='en'], [lang='th']) #places button {
   padding: 8px 22px;
   border-radius: 28px;
 }
+
+/* These anchors also work when the app module never loads. */
+#boot {
+  overflow-y: auto;
+}
+#boot-state {
+  font-size: 14px !important;
+  color: #e0c9a2;
+  margin: 18px auto 0;
+}
+#boot-actions {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: 92vw;
+  gap: 8px;
+  position: absolute;
+  top: calc(50% + 126px);
+  padding-bottom: 18px;
+  animation: reveal-options 0.2s 4s backwards;
+}
+@keyframes reveal-options {
+  from {
+    visibility: hidden;
+    opacity: 0;
+  }
+  to {
+    visibility: visible;
+    opacity: 1;
+  }
+}
+#boot.problem #boot-actions {
+  animation: none;
+  position: static;
+  margin-top: 18px;
+}
+#boot.problem i {
+  display: none;
+}
+#boot-actions a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  color: #eed5aa;
+  min-height: 42px;
+  border: 1px solid #e3be8270;
+  border-radius: 25px;
+  font: 14px/1.2 system-ui;
+  letter-spacing: 0;
+  padding: 9px 16px;
+}
+#boot-actions #light-entry {
+  background: #f3d398;
+  color: #251c11;
+}
+@media (max-height: 440px) {
+  #boot {
+    justify-content: flex-start;
+    padding-top: 20px;
+  }
+  #boot img {
+    width: 42px;
+  }
+  #boot strong {
+    font-size: 30px;
+  }
+  #boot-actions {
+    position: static;
+    margin-top: 12px;
+  }
+}
