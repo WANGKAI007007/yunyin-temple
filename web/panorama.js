@@ -102,7 +102,7 @@ export function projection(container) {
     const patch = !drag && c.fov <= 51 && cube.study;
     const hasGifts = patch && c.gifts?.some((g) => g > 0);
     const masks = c.seasonIndex > 1 && cube.masks;
-    const dark = cube.code?.at(-1) === '1';
+    const dark = cube.code?.slice(-1) === '1';
     const side = masks ? Math.sqrt(masks[0].length) : 0;
     const sinY = Math.sin(c.yaw),
       cosY = Math.cos(c.yaw),

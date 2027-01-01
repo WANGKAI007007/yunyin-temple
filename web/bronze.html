@@ -38,7 +38,9 @@
           aria-label="拖动旋转，滚轮或双指缩放。方向键旋转，按 0 复位。"
         >
           <canvas></canvas>
-          <div id="loading" role="status">载入造像…</div>
+          <div id="loading" role="status">
+            载入造像…<small>如未能打开，请在浏览器中刷新重试。</small>
+          </div>
         </div>
         <div id="mats" class="pill">
           <button data-clay="0" aria-pressed="true" data-en="Gilt">贴金</button
@@ -56,6 +58,14 @@
             <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
           </button>
         </div>
+        <button id="spin" class="pill" aria-pressed="false" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M6 6.8C1 8.5.9 14.5 6.5 16.5 10 18 18.5 18 21 14.6 24 10 18.5 6 12 6H9m3-3L9 6l3 3"
+            />
+            <path d="M12 12v9" /></svg
+          ><span data-en="Rotate">自动旋转</span>
+        </button>
         <button id="still" class="pill" hidden aria-pressed="false">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 20Q3 20 2 10Q10 10 12 20Q14 10 22 10Q21 20 12 20M8 11Q8 7 12 3Q16 7 16 11" />

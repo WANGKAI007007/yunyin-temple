@@ -146,7 +146,7 @@ function artwork() {
 }
 
 export function mountCopybook(root, locale, back) {
-  const t = Object.hasOwn(ui, locale) ? ui[locale] : ui.en;
+  const t = Object.prototype.hasOwnProperty.call(ui, locale) ? ui[locale] : ui.en;
   const book = document.createElement('div');
   book.className = 'cb-book';
   book.innerHTML = [

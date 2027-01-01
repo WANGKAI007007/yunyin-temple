@@ -18,6 +18,24 @@ function button(text, func, style = 'q-cta') {
   b.onclick = func;
   return b;
 }
+const statueHelp = {
+  'zh-Hans': [
+    '拖动佛像，或点「漫游」入寺',
+    '三维佛像未能载入',
+    '重新载入',
+    '正在载入佛像 · 可点「漫游」入寺',
+  ],
+  'zh-Hant': [
+    '拖動佛像，或點「漫遊」入寺',
+    '三維佛像未能載入',
+    '重新載入',
+    '正在載入佛像 · 可點「漫遊」入寺',
+  ],
+  en: ['Drag to rotate or tap Explore', '3D view unavailable', 'Retry', 'Loading… Tap Explore to enter'],
+  ja: ['ドラッグで回転 · 「散策」で入山', '仏像を読み込めません', '再試行', '読込中 · 「散策」で境内へ'],
+  th: ['ลากเพื่อหมุน หรือแตะเดินชม', 'โหลดภาพสามมิติไม่ได้', 'ลองอีกครั้ง', 'กำลังโหลด · แตะเดินชมเพื่อเข้าวัด'],
+};
+
 export function stepBead(n) {
   return (n % 108) + 1;
 }
@@ -29,6 +47,36 @@ export function createSanctuary(state) {
   let clear = null,
     beads = 0,
     statue;
+  const help = make('div', 'q-help'),
+    message = make('span'),
+    retry = button('', () => statue.retry(), 'q-retry');
+  help.setAttribute('role', 'status');
+  help.hidden = true;
+  help.append(message, retry);
+  hall.append(help);
+  let phase = 'loading',
+    guided = false,
+    hintTimer;
+  function paintHelp() {
+    const [hint, fail, again, loading] = statueHelp[state.lang()] || statueHelp.en;
+    const failed = phase === 'error';
+    message.textContent = failed ? fail : phase === 'ready' ? hint : loading;
+    retry.textContent = again;
+    retry.hidden = !failed;
+    help.hidden = guided && phase === 'ready';
+  }
+  function dismissHint() {
+    guided = true;
+    clearTimeout(hintTimer);
+    if (phase !== 'error') help.hidden = true;
+  }
+  hall.addEventListener('pointerdown', dismissHint, { once: true });
+  hall.addEventListener('keydown', dismissHint, { once: true });
+  function status(next) {
+    phase = next;
+    paintHelp();
+    if (phase === 'ready' && !guided) hintTimer = setTimeout(dismissHint, 7500);
+  }
   const buttons = Array.from(hall.querySelectorAll('[data-q]'));
   for (let i = 0; i < 13; i++) {
     const a = (i * Math.PI * 2) / 13,
@@ -57,6 +105,7 @@ export function createSanctuary(state) {
     }
   function labels() {
     const t = words();
+    paintHelp();
     $('quiet-open').querySelector('span').textContent = t.hall;
     $('quiet-open').setAttribute('aria-label', t.return);
     $('q-caption').querySelector('span').textContent = t.face;
@@ -76,7 +125,7 @@ export function createSanctuary(state) {
     document.querySelector('.stamp').textContent = '靜心';
     labels();
     if (!statue)
-      statue = mountStatue($('icon-model'), { night: state.night, active: () => !hall.hidden });
+      statue = mountStatue($('icon-model'), { night: state.night, active: () => !hall.hidden, status });
     else statue.refresh();
   }
   function hide() {

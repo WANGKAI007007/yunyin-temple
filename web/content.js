@@ -18,7 +18,7 @@ function fields(value, names, context) {
     value && typeof value === 'object' && !Array.isArray(value),
     context + ' must be an object'
   );
-  for (const name of names) ensure(Object.hasOwn(value, name), context + ' missing ' + name);
+  for (const name of names) ensure(Object.prototype.hasOwnProperty.call(value, name), context + ' missing ' + name);
   for (const key of Object.keys(value))
     ensure(names.includes(key), context + ' unknown field ' + key);
 }
@@ -64,7 +64,7 @@ export function validateLocale(locale, tag) {
             'studyHands',
             'studyRobe',
             'studyGroup',
-          ].filter((k) => Object.hasOwn(locale.tour, k))
+          ].filter((k) => Object.prototype.hasOwnProperty.call(locale.tour, k))
         : [];
     fields(locale[section], [...keys, ...extras], tag + '.' + section);
     for (const key of extras) plain(locale.tour[key], tag + '.tour.' + key);

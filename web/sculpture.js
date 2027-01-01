@@ -232,6 +232,7 @@ export function mountStatue(canvas, state) {
     raf,
     dirty = true;
   const ctx = canvas.getContext('2d');
+  let generation = 0;
   const redraw = (fast = false) => {
     if (!model || !state.active()) {
       dirty = true;
@@ -245,7 +246,11 @@ export function mountStatue(canvas, state) {
     const pixels = raster(model, size, angle, tilt, state.night());
     canvas.width = canvas.height = size;
     ctx.putImageData(new ImageData(pixels, size, size), 0, 0);
-    canvas.classList.add('ready');
+    if (!canvas.classList.contains('ready')) {
+      canvas.classList.add('ready');
+      canvas.parentElement.querySelector('img').hidden = true;
+      state.status('ready');
+    }
     dirty = false;
   };
   function update() {
@@ -284,16 +289,38 @@ export function mountStatue(canvas, state) {
     e.preventDefault();
   };
   addEventListener('resize', update);
-  fetch(new URL('./icon.bin', import.meta.url))
-    .then((r) => r.arrayBuffer())
-    .then((b) => {
-      model = loadMesh(b);
+  async function retry() {
+    const current = ++generation;
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    state.status('loading');
+    const limit = setTimeout(() => {
+      if (current !== generation) return;
+      generation++;
+      controller?.abort();
+      state.status('error');
+    }, 10000);
+    try {
+      if (!ctx) throw Error('Canvas unavailable');
+      const response = await fetch(new URL('./icon.bin', import.meta.url), {
+        signal: controller?.signal,
+      });
+      if (!response.ok) throw Error('Statue unavailable');
+      const buffer = await response.arrayBuffer();
+      if (current !== generation) return;
+      model = loadMesh(buffer);
       redraw();
-    })
-    .catch(() => {
-      canvas.hidden = true;
-    });
+    } catch {
+      if (current === generation) {
+        model = null;
+        state.status('error');
+      }
+    } finally {
+      clearTimeout(limit);
+    }
+  }
+  retry();
   return {
+    retry,
     reset,
     refresh() {
       if (dirty || model) redraw();
