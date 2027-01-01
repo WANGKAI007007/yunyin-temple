@@ -2,6 +2,20 @@
 
 支持 WebGL 2 的设备可以直接渲染模型。其余设备使用 `web/pano/` 和 `web/route/` 的全景图。修改模型、材质、照明或相机位置后，请同步检查两种显示方式。修改翻译或按钮文案通常可以跳过导出。
 
+## Beta 18 全身机位
+
+漫游八尊彩塑共 178,954 个顶点。殿堂批次 559,445 个顶点，地形 166,757 个，光照表 1,512,646 字节。重建下文的殿堂光照和受影响的全景，再运行以下命令。上一版的解压目录中需要保留原始网格与光照表。
+
+```sh
+OMP_NUM_THREADS=4 node scripts/studio-shade.mjs /tmp/temple-bake '^(king[0-3]|yunyin|shrine)$'
+node scripts/guardians18.mjs ../beta17 17
+node scripts/guardians18.mjs . 18
+node tools/offline/proportions.mjs docs
+node scripts/standalone.mjs studio-18.html http://127.0.0.1:8080/ king0
+```
+
+在 `proportions.html` 中查看 15 组 720 × 1080 渲染图。按尊像固定基线和相机，正面、左前四十五度、左侧分别以 0、1、2 标记。仓库插图依赖 tools/offline 中的锁定依赖，生成对照图需要 ImageMagick。
+
 ## Beta 17 的四大天王
 
 漫游版每尊天王的护腕较 Beta 16 增加 30 个顶点。八尊彩绘造像共 178,114 个顶点，殿堂批次共 558,605 个顶点，地形批次保持 166,757 个顶点。重建殿堂光照后，检查雨花殿两个侧向及相邻站点的昼夜视图。
