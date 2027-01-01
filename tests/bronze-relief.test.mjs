@@ -1,11 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Raycaster, Vector3 } from '../web/three.module.js';
-import { buddha } from '../web/buddha.js';
+import { buddha, headPoint } from '../web/buddha.js';
 
 const sculpture = buddha();
-const byFinish = (code) =>
-  sculpture.children.find((obj) => obj.geometry.attributes.uv.getX(0) === code);
+const byFinish = (code) => sculpture.children.find((obj) => obj.geometry.attributes.uv.getX(0) === code);
 
 function gapAt(x, y, lower) {
   const ray = new Raycaster(new Vector3(x, y, 2), new Vector3(0, 0, -1));
@@ -31,9 +30,7 @@ test('The embossed chest mark follows the torso, including all four returns', ()
 
 test('The jewel clears the surrounding hair in the live sculpture', () => {
   for (const x of [-0.033, 0, 0.033]) {
-    // The head inclines 0.257 rad. Sample the cabochon at its transformed equator.
-    const center =
-      4.112 + Math.cos(0.257) * (5.152 - 4.18) * 0.912 - Math.sin(0.257) * (0.444 - 0.012) * 0.835;
+    const center = headPoint(0, 5.152, 0.444)[1];
     const clearance = gapAt(x, center, 3);
     assert.ok(clearance > 0.004 && clearance < 0.07, 'jewel clearance ' + clearance);
   }

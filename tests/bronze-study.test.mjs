@@ -44,7 +44,7 @@ test('Open access meshes fit the turntable, and malformed data fails before rend
 test('A turntable omits the mandorla. Removing the study shader restores the material references', () => {
   const model = buddha({ backdrop: false });
   const b = new T.Box3().setFromObject(model);
-  assert.ok(b.max.y < 5.2 && b.max.y > 5.1);
+  assert.ok(Math.abs(b.max.y - 5.2075) < 0.004);
   const mats = model.children.map((c) => c.material);
   const study = finish(T, model);
   study.setClay(true);

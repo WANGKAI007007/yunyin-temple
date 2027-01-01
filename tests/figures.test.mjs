@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { figure } from '../web/figures.js';
-import { Color } from '../web/three.module.js';
+import { poseGuardian } from '../web/guardian-stance.js';
+import { Color, Matrix4, Vector3 } from '../web/three.module.js';
 
 const ids = ['maitreya', 'medicine', 'guanyin', 'manjusri', 'king0', 'king1', 'king2', 'king3'];
 test('Eight sculpted figures fit their altars and the mobile geometry budget', () => {
@@ -117,6 +118,22 @@ test('Open eyes on the seven figures curve with each cheek and have connected en
     const pupil = pigment(guardian ? 0x241919 : 0x221819);
     const enamel = pigment(guardian ? 0xffdda5 : 0xe9c797);
     const rim = pigment(guardian ? 0x583427 : 0x573329);
+    // Test left/right and eye relief in the original facial coordinate system.
+    // The head can lean and turn independently of the armour and plinth.
+    if (guardian) {
+      const { head } = poseGuardian(Number(id[4]));
+      const origin = new Vector3(...head(0, 0, 0));
+      const basis = [
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, 0, 1],
+      ].map((v) => new Vector3(...head(...v)).sub(origin));
+      const inverse = new Matrix4()
+        .makeBasis(...basis)
+        .setPosition(origin)
+        .invert();
+      position.applyMatrix4(inverse);
+    }
     const patch = new Set();
     const centers = [];
     for (let i = 0; i < position.count; i++) {

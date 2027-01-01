@@ -1,3 +1,4 @@
+import { poseGuardian } from '../web/guardian-stance.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,7 +36,7 @@ test('Hand and armour detail links resolve only for the four guardians', () => {
     for (const v of [2, 3]) assert.equal(detailsFor(id, v).length, 3);
     for (const d of [1, 2]) {
       const [x, y, z, h, width] = guardianPose(id, 2, d);
-      const [wx, wy, wz] = guardianGrips[k][d - 1];
+      const [wx, wy, wz] = poseGuardian(k).hand(...guardianGrips[k][d - 1]);
       assert.ok(Math.abs(wx - x) < width * 0.5 && Math.abs(wy - y) < h * 0.5 && Math.abs(wz - z) < 0.36);
       names.add(detailsFor(id, 2)[d][0]);
     }
