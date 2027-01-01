@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#15110e" />
+    <title>主尊与四大天王 · 全身对照 · 云隐寺</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --gold: #edc68e;
+        --rule: #e1b47538;
+        --muted: #ceb89c;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #14100d radial-gradient(ellipse at 34% 40%, #2b2219, transparent 75%) fixed;
+        color: #f4e6cf;
+        font:
+          16px/1.55 'Noto Serif SC',
+          'Songti SC',
+          STSong,
+          serif;
+        padding: env(safe-area-inset-top) max(4vw, env(safe-area-inset-right))
+          env(safe-area-inset-bottom) max(4vw, env(safe-area-inset-left));
+      }
+      a,
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: none;
+        color: var(--gold);
+        font: inherit;
+        min-height: 44px;
+        text-decoration: none;
+        border: 0;
+        cursor: pointer;
+        padding: 0;
+      }
+      a:hover,
+      button:hover {
+        color: #fff6e0;
+      }
+      :focus-visible,
+      #guide:focus-within {
+        outline: 2px solid var(--gold);
+        outline-offset: 3px;
+      }
+      header,
+      main {
+        max-width: 1280px;
+        margin: auto;
+      }
+      header,
+      nav,
+      .brand,
+      .actions,
+      .heading,
+      .controls,
+      figcaption,
+      #toggle {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        justify-content: space-between;
+        min-height: 70px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .brand {
+        gap: 13px;
+        font-size: 21px;
+        letter-spacing: 0.11em;
+      }
+      .seal {
+        display: grid;
+        place-items: center;
+        width: 31px;
+        height: 39px;
+        border: 3px double #c57e52;
+        background: #823d2c;
+        border-radius: 5px;
+        color: #fee6bc;
+        font:
+          14px/1.08 STSong,
+          serif;
+        letter-spacing: 0;
+      }
+      nav {
+        gap: 22px;
+        font-size: 15px;
+      }
+      #lang {
+        font: 14px system-ui;
+        min-width: 44px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(338px, 29vw, 394px);
+        grid-template-areas: 'pair who' 'pair how';
+        grid-template-rows: 1fr 1fr;
+        column-gap: clamp(22px, 4.2vw, 62px);
+        padding: 24px 0;
+        min-height: calc(100svh - 70px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        align-items: center;
+      }
+      .who {
+        grid-area: who;
+        align-self: end;
+      }
+      .how {
+        grid-area: how;
+        align-self: start;
+      }
+      .heading {
+        font: 14px/1.5 system-ui;
+        letter-spacing: 0.085em;
+        color: var(--gold);
+        justify-content: space-between;
+      }
+      #count {
+        letter-spacing: 0.12em;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      h1 {
+        margin: 10px 0 14px;
+        font-weight: 400;
+        font-size: clamp(30px, 3vw, 42px);
+        line-height: 1.35;
+        letter-spacing: 0.04em;
+      }
+      .choices {
+        display: grid;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
+      }
+      #works {
+        border-bottom: 1px solid var(--rule);
+      }
+      #works button {
+        border-bottom: 2px solid transparent;
+        color: var(--muted);
+        letter-spacing: 0.07em;
+      }
+      #works button[aria-pressed='true'] {
+        border-color: var(--gold);
+        color: #ffe4b4;
+      }
+      .choices button:focus-visible {
+        outline-offset: -3px;
+      }
+      figure {
+        grid-area: pair;
+        width: 100%;
+        max-width: max(420px, calc((100svh - 170px) * 4 / 3));
+        margin: 0;
+        justify-self: center;
+      }
+      #frame {
+        position: relative;
+        aspect-ratio: 4/3;
+        background: #19110c;
+        box-shadow: 0 18px 50px #0003;
+        border-radius: 6px;
+      }
+      #frame::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        border: 1px solid #ae885260;
+        border-radius: inherit;
+        background: linear-gradient(
+          90deg,
+          transparent calc(50% - 0.5px),
+          #cfab7557 calc(50% - 0.5px) calc(50% + 0.5px),
+          transparent calc(50% + 0.5px)
+        );
+      }
+      #images {
+        display: flex;
+        border-radius: inherit;
+        overflow: hidden;
+      }
+      #images img {
+        display: block;
+        width: 50%;
+        height: auto;
+        aspect-ratio: 2/3;
+        object-fit: contain;
+      }
+      figcaption {
+        text-align: center;
+        font: 14px/1.55 system-ui;
+        color: var(--muted);
+        padding-top: 12px;
+      }
+      figcaption span {
+        flex: 1;
+        letter-spacing: 0.08em;
+      }
+      figcaption span + span {
+        color: var(--gold);
+      }
+      #message:not([hidden]) {
+        display: grid;
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        place-items: center;
+        color: var(--gold);
+        background: #19110c;
+        border-radius: inherit;
+      }
+      .controls {
+        margin: 24px 0 16px;
+        gap: 16px;
+      }
+      #angles {
+        flex: 1;
+        border: 1px solid var(--rule);
+        background: #110a063d;
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      #angles button {
+        color: var(--muted);
+        font: 15px system-ui;
+      }
+      #angles button + button {
+        border-left: 1px solid var(--rule);
+      }
+      #angles button[aria-pressed='true'] {
+        background: #edc68e22;
+        color: #ffe4b4;
+      }
+      #works button:hover,
+      #angles button:hover {
+        color: white;
+      }
+      #toggle {
+        gap: 8px;
+        color: var(--muted);
+        font: 14px system-ui;
+      }
+      #toggle[aria-pressed='true'],
+      #toggle:hover {
+        color: #ffe4b4;
+      }
+      #toggle[aria-pressed='true'] svg {
+        background: #edc68e22;
+      }
+      #toggle svg {
+        width: 22px;
+        height: 22px;
+        border: 1px solid currentColor;
+        border-radius: 4px;
+      }
+      #guide {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #height {
+        position: absolute;
+        top: 0;
+        left: calc(50% - 24px);
+        width: 48px;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        writing-mode: vertical-lr;
+        direction: rtl;
+        cursor: ns-resize;
+        touch-action: none;
+        pointer-events: auto;
+      }
+      #line {
+        position: absolute;
+        width: 100%;
+        bottom: 50%;
+        height: 1px;
+        background: #ffdd99de;
+        box-shadow: 0 1px 3px #000c;
+      }
+      #line::before {
+        content: '';
+        display: block;
+        width: 27px;
+        height: 27px;
+        margin: auto;
+        transform: translateY(-50%);
+        border: 1px solid #f5d9a5;
+        border-radius: 50%;
+        background: #302317
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23f5d9a5' stroke-width='1.5'%3E%3Cpath d='M6 7l4-4 4 4m-8 6 4 4 4-4'/%3E%3C/svg%3E")
+          center/18px no-repeat;
+      }
+      #note {
+        color: #dccbb4;
+        margin: 0 0 20px;
+        line-height: 1.8;
+        min-height: 3.6em;
+        text-wrap: pretty;
+      }
+      .actions {
+        flex-wrap: wrap;
+        gap: 0 22px;
+        font-size: 15px;
+      }
+      #inspect {
+        background: var(--gold);
+        color: #2f1e0f;
+        border-radius: 24px;
+        padding: 0 20px;
+        gap: 8px;
+      }
+      #inspect:hover {
+        background: #ffe0b0;
+      }
+      :lang(en) .brand,
+      :lang(en) #works button,
+      :lang(en) h1 {
+        letter-spacing: 0;
+      }
+      :lang(en) #works button,
+      :lang(en) #angles button {
+        font: 14px system-ui;
+      }
+      :lang(en) .heading {
+        letter-spacing: 0;
+      }
+      :lang(en) #note {
+        min-height: 5.4em;
+      }
+      @media (max-width: 840px) and (min-height: 501px), (max-width: 659px) {
+        header {
+          min-height: 56px;
+        }
+        nav {
+          gap: 8px;
+          font-size: 14px;
+        }
+        .brand {
+          gap: 9px;
+          font-size: 17px;
+        }
+        .seal {
+          width: 25px;
+          height: 32px;
+          font-size: 12px;
+        }
+        main {
+          grid-template-areas: 'who' 'pair' 'how';
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto;
+          min-height: 0;
+          max-width: 620px;
+          padding: 14px 0 20px;
+        }
+        .heading {
+          font-size: 13px;
+        }
+        h1 {
+          margin: 4px 0;
+          font-size: 26px;
+        }
+        figure {
+          margin: 14px 0 0;
+        }
+        figcaption {
+          padding-top: 6px;
+          font-size: 13px;
+        }
+        .controls {
+          margin: 12px 0;
+          gap: 12px;
+        }
+        #note,
+        :lang(en) #note {
+          min-height: 0;
+          font-size: 15px;
+          line-height: 1.65;
+          margin-bottom: 12px;
+        }
+        .actions {
+          gap: 0 15px;
+        }
+      }
+      @media (max-width: 370px) {
+        .brand {
+          font-size: 15px;
+        }
+        nav {
+          gap: 2px;
+        }
+        :lang(en) #works button,
+        :lang(en) #angles button {
+          font-size: 12px;
+        }
+        .controls {
+          gap: 8px;
+        }
+        #toggle {
+          gap: 5px;
+        }
+        #inspect {
+          padding: 0 13px;
+        }
+        .actions {
+          font-size: 14px;
+          gap: 0 12px;
+        }
+      }
+      @media (min-width: 660px) and (max-height: 500px) {
+        header {
+          min-height: 46px;
+        }
+        main {
+          grid-template-columns: minmax(0, 1fr) 310px;
+          gap: 0 18px;
+          min-height: calc(100svh - 46px);
+          padding: 8px 0;
+        }
+        figure {
+          max-width: max(280px, calc((100svh - 100px) * 4 / 3));
+        }
+        h1 {
+          margin: 2px 0;
+          font-size: 24px;
+        }
+        #note,
+        :lang(en) #note {
+          font-size: 14px;
+          min-height: 0;
+          line-height: 1.5;
+          margin-bottom: 8px;
+        }
+        .controls {
+          margin: 8px 0;
+          gap: 10px;
+        }
+        .actions {
+          font-size: 14px;
+          gap: 0 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="seal" aria-hidden="true">云<br />隐</span>
+        <span data-en="Buddha &amp; Guardians">主尊与四大天王</span>
+      </div>
+      <nav>
+        <a id="lang" lang="en" href="?lang=en">EN</a>
+        <a id="home" href="./?start=kings" data-en="Temple">返回寺院</a>
+      </nav>
+    </header>
+    <main>
+      <section class="who">
+        <div class="heading">
+          <span id="hall"></span>
+          <span id="count"></span>
+        </div>
+        <h1 id="name" aria-live="polite"></h1>
+        <div class="choices" id="works" role="group" aria-label="选择造像">
+          <button data-en="Buddha">主尊</button>
+          <button data-en="Pipa">持国</button>
+          <button data-en="Sword">增长</button>
+          <button data-en="Dragon">广目</button>
+          <button data-en="Parasol">多闻</button>
+        </div>
+      </section>
+      <figure aria-labelledby="name">
+        <div id="frame">
+          <div id="images"></div>
+          <div id="guide" hidden>
+            <div id="line"></div>
+            <input
+              id="height"
+              type="range"
+              orient="vertical"
+              min="0"
+              max="1000"
+              value="500"
+              aria-label="上下移动水平线"
+              aria-orientation="vertical"
+            />
+          </div>
+          <div id="message" role="status">载入中…</div>
+        </div>
+        <figcaption><span>Beta 17</span><span>Beta 18</span></figcaption>
+      </figure>
+      <section class="how">
+        <div class="controls">
+          <div class="choices" id="angles" role="group" aria-label="观察角度">
+            <button data-en="Front">正面</button>
+            <button data-en="Oblique">斜侧</button>
+            <button data-en="Profile">侧面</button>
+          </div>
+          <button id="toggle" aria-pressed="false" aria-controls="guide">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <path d="M2 12h20 M8 8l4-4 4 4m-8 8 4 4 4-4" />
+            </svg>
+            <span data-en="Guide">辅助线</span>
+          </button>
+        </div>
+        <p id="note" aria-live="polite"></p>
+        <div class="actions">
+          <a id="inspect" href="./bronze.html?work=king0&amp;view=full">
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <path d="M12 2 2 7.5v9L12 22l10-5.5v-9L12 2Zm0 20V13L2 7.5M12 13l10-5.5" />
+            </svg>
+            <span data-en="View in 3D">旋转近观</span>
+          </a>
+          <a id="archive" href="./portraits.html#king0" data-en="Earlier details">历版细节对照</a>
+        </div>
+      </section>
+    </main>
+    <script>
+      const by = (id) => document.getElementById(id);
+      const en = new URLSearchParams(location.search).get('lang') === 'en';
+      const t = (zh, english) => (en ? english : zh);
+      if (en) {
+        document.documentElement.lang = 'en';
+        document.title = 'Buddha and Guardians · Proportions · Yunyin Temple';
+        document.querySelectorAll('[data-en]').forEach((el) => (el.textContent = el.dataset.en));
+        by('lang').textContent = '中文';
+        by('lang').lang = 'zh-Hans';
+        by('works').setAttribute('aria-label', 'Choose a sculpture');
+        by('angles').setAttribute('aria-label', 'Viewing angle');
+        by('height').setAttribute('aria-label', 'Move the horizontal guide up or down');
+      }
+      const sculptures = [
+        ['yunyin', '释迦牟尼坐像', 'Seated Shakyamuni'],
+        ['king0', '持国天王 · 琵琶', 'Dhritarashtra'],
+        ['king1', '增长天王 · 宝剑', 'Virudhaka'],
+        ['king2', '广目天王 · 游龙', 'Virupaksha'],
+        ['king3', '多闻天王 · 宝伞', 'Vaishravana'],
+      ];
+      const seatedNotes = [
+        [
+          '两版采用相同机位。先看头部与双肩的宽度，再对照肩线、双手和膝面的位置。',
+          'Both views use the same camera. Compare the width of the head and shoulders, then the height of the hands and knees.',
+        ],
+        [
+          '从肩头沿袈裟看向肘部，留意双臂环合的弧度和双手在膝间的位置。',
+          'Follow the folds of the robe from shoulder to elbow. Notice the curve of the arms and how the hands rest in the lap.',
+        ],
+        [
+          '从侧面看下颌、胸腹与双膝的前后关系，再看腰背的曲线如何落到莲座上。',
+          'Compare the chin, torso and knees in profile. Trace the curve of the back down to the lotus seat.',
+        ],
+        [
+          '上下拖动中间的圆点，比较两版下颌、双肩、手印和膝面的高度。',
+          'Drag the centre handle up or down to compare the height of the chin, shoulders, hands and knees.',
+        ],
+      ];
+      const guardianNotes = [
+        [
+          '两版采用相同机位。先看头部与肩甲的宽度，再对照腰带、裙甲下缘和膝盖的位置。',
+          'Both views use the same camera. Compare head and shoulder widths, then the height of the belt, skirt and knees.',
+        ],
+        [
+          '沿肩甲看向腰带，比较胸腹的厚度，再看双臂与身躯之间留出的空间。',
+          'Trace the armour from shoulder to belt. Compare the depth of the torso and the space between the arms and the body.',
+        ],
+        [
+          '从侧面看头、胸和腰的前后位置，再看双膝与靴底如何承托上身。',
+          'Compare the alignment of the head, chest and waist in profile, then follow the knees down to the soles of the boots.',
+        ],
+        [
+          '上下拖动中间的圆点，比较两版肩甲、腰带和膝盖的高度。',
+          'Drag the centre handle up or down to compare the height of the shoulder armour, belt and knees.',
+        ],
+      ];
+      let work,
+        angle,
+        request = 0;
+      const works = [...by('works').children],
+        angles = [...by('angles').children];
+      function describe() {
+        const notes = sculptures[work][0] === 'yunyin' ? seatedNotes : guardianNotes;
+        by('note').textContent = t(...notes[by('guide').hidden ? angle : 3]);
+      }
+      async function loadPair(key, view, label) {
+        const id = ++request;
+        const message = by('message');
+        message.textContent = t('载入中…', 'Loading…');
+        message.hidden = false;
+        try {
+          // Decode off screen so a fast switch can never mix two different views.
+          const pair = await Promise.all(
+            [17, 18].map(async (version) => {
+              const img = new Image();
+              img.alt = label + ' · Beta ' + version;
+              img.src = './pairs/v18/' + key + '-' + version + '-' + view + '.webp';
+              await img.decode();
+              return img;
+            })
+          );
+          if (id !== request) return;
+          by('images').replaceChildren(...pair);
+          message.hidden = true;
+        } catch {
+          if (id !== request) return;
+          const retry = document.createElement('button');
+          retry.textContent = t('未能载入，点此重试', 'Could not load. Try again');
+          retry.onclick = () => loadPair(key, view, label);
+          message.replaceChildren(retry);
+        }
+      }
+      function select(index, view) {
+        work = index;
+        angle = view;
+        const [key, zh, english] = sculptures[work];
+        const seated = key === 'yunyin';
+        const title = t(zh, english);
+        by('hall').textContent = seated
+          ? t('大雄宝殿　·　全身比例对照', 'Main Hall · Proportions')
+          : t('雨花殿　·　全身比例对照', 'Yuhua Hall · Proportions');
+        by('name').textContent = title;
+        by('count').textContent = '0' + (work + 1) + ' / 05';
+        works.forEach((b, i) => b.setAttribute('aria-pressed', String(i === work)));
+        angles.forEach((b, i) => b.setAttribute('aria-pressed', String(i === angle)));
+        describe();
+        const lang = en ? '&lang=en' : '';
+        by('inspect').href = './bronze.html?work=' + key + '&view=full' + lang;
+        by('archive').href =
+          (seated ? './portraits15.html' : './portraits.html') + (en ? '?lang=en' : '') + '#' + key;
+        by('home').href =
+          (seated ? './?start=hall&look=detail' : './?start=kings&look=detail&statue=' + key) +
+          '&lang=' +
+          t('zh-Hans', 'en');
+        by('lang').href = '?lang=' + t('en', 'zh-Hans') + '&angle=' + angle + '#' + key;
+        const url = new URL(location.href);
+        url.hash = key;
+        url.searchParams.delete('work');
+        url.searchParams.set('angle', angle);
+        try {
+          history.replaceState(null, '', url);
+        } catch {
+          /* Standalone file URLs may be read-only. */
+        }
+        loadPair(key, angle, title + ' · ' + angles[angle].textContent);
+      }
+      function choices(buttons, choose) {
+        buttons.forEach((b, i) => {
+          b.onclick = () => choose(i);
+          b.onkeydown = (e) => {
+            if (e.altKey || e.ctrlKey || e.metaKey) return;
+            const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: buttons.length - 1 }[
+              e.key
+            ];
+            if (!Number.isInteger(next)) return;
+            e.preventDefault();
+            const j = (next + buttons.length) % buttons.length;
+            buttons[j].focus({ preventScroll: true });
+            choose(j);
+          };
+        });
+      }
+      choices(works, (i) => select(i, angle));
+      choices(angles, (i) => select(work, i));
+      const height = by('height');
+      function draw(value) {
+        height.value = value;
+        const pct = height.valueAsNumber / 10 + '%';
+        by('line').style.bottom = pct;
+        height.setAttribute(
+          'aria-valuetext',
+          t('距画面底部 ' + pct, pct + ' from the bottom of the image')
+        );
+      }
+      height.oninput = () => draw(height.value);
+      // Map the full rail to the image. Native ranges inset the thumb from both ends.
+      let drag = null;
+      function move(e) {
+        if (drag !== e.pointerId) return;
+        const rect = height.getBoundingClientRect();
+        if (rect.height) draw(Math.round(((rect.bottom - e.clientY) * 1000) / rect.height));
+      }
+      height.onpointerdown = (e) => {
+        if (!e.isPrimary || e.button !== 0) return;
+        e.preventDefault();
+        height.focus({ preventScroll: true });
+        drag = e.pointerId;
+        height.setPointerCapture(drag);
+        move(e);
+      };
+      height.onpointermove = move;
+      height.onpointerup =
+        height.onpointercancel =
+        height.onlostpointercapture =
+          (e) => {
+            if (e.pointerId === drag) drag = null;
+          };
+      by('toggle').onclick = () => {
+        by('guide').hidden = !by('guide').hidden;
+        by('toggle').setAttribute('aria-pressed', String(!by('guide').hidden));
+        if (!by('guide').hidden) height.focus({ preventScroll: true });
+        describe();
+      };
+      height.onkeydown = (e) => {
+        if (e.key === 'Escape') {
+          by('toggle').click();
+          by('toggle').focus({ preventScroll: true });
+        }
+      };
+      function restore() {
+        const query = new URLSearchParams(location.search);
+        const key = location.hash.slice(1) || query.get('work');
+        const view = Number(query.get('angle'));
+        const index = sculptures.findIndex(([id]) => id === key);
+        select(index < 0 ? 1 : index, [1, 2].includes(view) ? view : 0);
+      }
+      window.addEventListener('hashchange', restore);
+      draw(500);
+      restore();
+    </script>
+  </body>
+</html>

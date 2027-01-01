@@ -2,11 +2,41 @@
 
 [English](README.en.md)　·　[第一次参与](CONTRIBUTING.md)　·　[可认领的任务](docs/START_HERE.md)　·　[维护与发布](docs/MAINTAINERS.md)
 
-**2.0.0-beta.17**　打开云隐寺，选择「漫游」来到东山门。过桥后向右转，沿中轴走过五座殿堂。绕到侧廊，上山看梅、读经，最后沿竹径走到后山禅院。
+**2.0.0-beta.22**　打开云隐寺，选择「漫游」来到东山门。过桥后向右转，沿中轴走过五座殿堂。绕到侧廊，上山看梅、读经，最后沿竹径走到后山禅院。
+
+## 殿中仰观 · Beta 22
+
+启动本地服务，从[蒲团前](http://127.0.0.1:8080/reverence.html?angle=2)仰看主尊，左右拖动分隔线，比较两版眼神。切换到[殿门并排对照](http://127.0.0.1:8080/reverence.html?angle=0&mode=pair)，观察双肩、面庞和盘膝的比例。选择「入殿参拜」从所选位置进入漫游，再关闭近观即可继续礼佛。轻量全景保留固定的拍摄位置。
+
+![蒲团前仰观。左为 Beta 21，右为 Beta 22](docs/shakyamuni-22.jpg)
+
+[造像说明](docs/SCULPTURE.md)列出了照片出处、比例的计算方法和实物还原的局限。
+
+## 主尊宝相 · Beta 21
+
+启动本地服务，打开[正面对照](http://127.0.0.1:8080/visage.html?angle=0&mode=pair)。左为 Beta 20，右为 Beta 21。在[眉眼](http://127.0.0.1:8080/visage.html?angle=3)或[鼻唇](http://127.0.0.1:8080/visage.html?angle=4)视图，拖动分界线看眼睑、鼻翼和唇角的变化。点「旋转近观」可从所选角度进入三维造像。转到[素胎](http://127.0.0.1:8080/visage.html?angle=5)可观察去掉贴金效果后颧骨和面颊的衔接。
+
+![同机位下的释迦牟尼坐像。左为 Beta 20，右为 Beta 21](docs/shakyamuni-21.jpg)
+
+[建模说明](docs/SCULPTURE.md)包含参考照片、造型取舍、网格检查及重新渲染的方法。
+
+## 大雄宝殿主尊 · Beta 20
+
+启动本地服务后，打开[斜侧对照](http://127.0.0.1:8080/presence.html?angle=1)。从肩头顺着袈裟往下看，胸腹连成一道缓弧，内衣的褶子收在双掌上方。切到[殿中仰观](http://127.0.0.1:8080/presence.html?angle=3)，比较眼睑的阴影和下颌的宽度。两幅图用同一机位，点「2×」可同步放大。选择「旋转近观」进入新版三维模型。
+
+![左为 Beta 19，右为 Beta 20。释迦牟尼坐像的仰观对照](docs/shakyamuni-20.jpg)
+
+[建模说明及复核方法](docs/SCULPTURE.md)记录了参考来源和推定部分。
+
+## 盘膝与站姿 · Beta 19
+
+先看[主尊膝前衣褶](http://127.0.0.1:8080/proportions.html?angle=3#yunyin)，再看[增长天王的跨步](http://127.0.0.1:8080/proportions.html?angle=1#king1)。点两图之间的「2×」，拖动任一幅，两版会同步移动。选择「旋转近观」可以绕到造像背面。上一轮的[全身对照](http://127.0.0.1:8080/proportions18.html)仍可查看。
+
+启动本地服务后，打开[四大天王](http://127.0.0.1:8080/proportions.html#king0)或[大雄宝殿主尊](http://127.0.0.1:8080/proportions.html#yunyin)。同一尊像的两张图共用正交机位和比例。先拖动水平辅助线对齐肩和腰，再转到侧面看重心。点「3D」进入可旋转的[全身近观](http://127.0.0.1:8080/bronze.html?work=king0&view=full)。
 
 ## 雨花殿 · 四大天王
 
-![云隐寺四大天王，依次为持国、增长、广目和多闻](docs/guardians-17.jpg)
+![云隐寺四大天王，依次为持国、增长、广目和多闻](docs/guardians-19.jpg)
 
 **本地体验**　下载并解压源码，在含有 `package.json` 的目录使用 Node.js 22.13 或更新版本运行 `npm start`，再打开下方本地链接。Windows 也可以双击 `start.cmd`。
 

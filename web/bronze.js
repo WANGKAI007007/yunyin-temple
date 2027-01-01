@@ -8,10 +8,11 @@ import { cpu } from './bronze-cpu.js';
 const $ = (id) => document.getElementById(id);
 const all = (q) => [...document.querySelectorAll(q)];
 const params = new URLSearchParams(location.search);
+const hasBodyViews = (key) => key === 'yunyin' || /^king[0-3]$/.test(key);
 const initialWork = document.body.dataset.start;
 if (initialWork && !params.has('work')) {
   params.set('work', initialWork);
-  if (!params.has('view')) params.set('view', 'face');
+  if (!params.has('view')) params.set('view', hasBodyViews(initialWork) ? 'full' : 'face');
 }
 const en = Number(params.get('lang') === 'en');
 const text = (zh, eng) => (en ? eng : zh);
@@ -29,22 +30,89 @@ let quiet = (defaultShrine || params.get('mode') === 'shrine') && !!works[init].
 const pilgrimage = works.map((w, i) => (w.hall ? i : -1)).filter((i) => i >= 0);
 const angles = new T.OrthographicCamera(-1, 1, 1, -1, 0.01, 60);
 const scene = new T.Scene();
+// The four comparison angles live under Full. Keep the six common views
+// available on every sculpture, including the museum scans.
+const stance = params.get('view') === 'stance';
 let work = -1,
-  view = Math.max(0, views.indexOf(params.get('view')));
+  view = stance ? 1 : Math.max(0, views.indexOf(params.get('view')));
+let bodyAngle = stance ? 3 : /^[1-3]$/.test(params.get('angle')) ? Number(params.get('angle')) : 0;
 let detail = ['1', '2'].includes(params.get('detail')) ? Number(params.get('detail')) : 0;
 $('details').setAttribute('aria-label', text('局部近观', 'Detail views'));
+$('bodyViews').setAttribute('aria-label', text('全身观察角度', 'Full figure angles'));
+// Frame each face study at its original pivot and angle. Preserve the
+// subject when a different screen ratio requires extra room at the sides.
+const faceCameras = [
+  [0, 4.405, 0.19, 1.608, 1.407, -0.207, 0],
+  [0, 4.387, 0.168, 1.584, 1.386, -0.166, -0.68],
+  [0, 4.193, 0.111, 2.032, 1.778, -0.39, 0],
+  [0.131, 4.339, 0.603, 0.7, 0.6125, -0.225, 0.11],
+  [0, 4.064, 0.578, 0.766, 0.67025, -0.29, -0.33],
+  [0, 4.387, 0.168, 1.584, 1.386, -0.166, 0.51],
+];
+const requestedStudy = params.get('study');
+let faceStudy =
+  !quiet &&
+  works[init].key === 'yunyin' &&
+  /^[0-5]$/.test(requestedStudy) &&
+  [0, 0, 4, 5, 0, 0][requestedStudy] === view
+    ? Number(requestedStudy)
+    : null;
+// The first four camera presets translate the perspective hall views into
+// full-figure or low-angle studies in the orthographic sculpture viewer.
+const hallCameras = [
+  [0, 2.54, 0, 5.94, 4.96, 0, 0],
+  [0, 2.54, 0, 5.94, 4.96, -0.154, 0],
+  [0, 3.8, 0.07, 3.32, 2.905, -0.39, 0],
+  [0, 3.8, 0.07, 3.32, 2.905, -0.39, 0.4],
+  [0, 4.423, 0.21, 1.64, 1.435, -0.39, 0],
+  [0, 4.339, 0.12, 1.952, 1.708, -0.075, -1.395],
+];
+const hallView = params.get('hallview');
+let hallStudy =
+  faceStudy === null &&
+  !quiet &&
+  works[init].key === 'yunyin' &&
+  /^[0-5]$/.test(hallView) &&
+  [1, 1, 4, 4, 0, 0][hallView] === view
+    ? Number(hallView)
+    : null;
 function pose() {
   const item = works[work];
   if (quiet) return shrinePose(item, view === 1);
-  return guardianPose(item.key, view, detail) || framing(item, view);
+  if (faceStudy !== null) return faceCameras[faceStudy];
+  if (hallStudy !== null) return hallCameras[hallStudy];
+  if (bodyAngle === 3)
+    return item.key === 'yunyin'
+      ? [0, 1.94, 0.8, 3.54, 2.36, 0.255, -0.14]
+      : [0, 1.13, 0.08, 2.62, 1.747, 0.048, -0.15];
+  const camera = guardianPose(item.key, view, detail) || framing(item, view);
+  if (bodyAngle) camera[6] = (-bodyAngle * Math.PI) / 4;
+  return camera;
+}
+function presenceLink(key) {
+  // The standalone viewer supplies a hosted base URL for comparison pages.
+  const presence = new URL('presence.html', $('compareNew').href);
+  let comparisonAngle = 0;
+  if (key === 'yunyin' && !quiet) {
+    if (view === 4) comparisonAngle = 3;
+    else if (view === 0 || view === 5) comparisonAngle = 4;
+    else if (bodyAngle < 3) comparisonAngle = bodyAngle;
+  }
+  presence.searchParams.set('angle', comparisonAngle);
+  if (en) presence.searchParams.set('lang', 'en');
+  $('presence').href = presence.href;
+  return presence;
 }
 function detailUI() {
   const key = works[work].key;
   const choices = quiet ? [] : detailsFor(key, view);
+  const fullPair = !quiet && view === 1 && hasBodyViews(key);
+  if (!fullPair) bodyAngle = 0;
+  $('bodyViews').hidden = !fullPair;
   if (!choices.length) detail = 0;
   $('details').hidden = !choices.length;
-  $('compass').hidden = !!choices.length;
-  $('space').classList.toggle('macro', !!choices.length);
+  $('compass').hidden = fullPair || !!choices.length;
+  $('space').classList.toggle('macro', fullPair || !!choices.length);
   if (choices.length) {
     all('[data-detail]').forEach((b, i) => {
       b.textContent = choices[i][en];
@@ -52,11 +120,40 @@ function detailUI() {
     select('detail', detail);
   }
   const link = new URL($('compareNew').href);
+  const presence = presenceLink(key);
+  const path = fullPair ? 'proportions.html' : 'portraits.html';
+  link.pathname = link.pathname.replace(/[^/]+$/, path);
+  $('compareNew').textContent = fullPair
+    ? text('全身对照 · Beta 18 与 19', 'Full figures · Beta 18 and 19')
+    : text('历版造像 · 局部对照', 'Earlier details');
   const crop = studies.findIndex(([v, d]) => v === view && d === detail);
-  if (key.startsWith('king') && crop > 0) link.searchParams.set('angle', crop);
+  if (fullPair) {
+    select('angle', bodyAngle);
+    const label =
+      key === 'yunyin'
+        ? text('局部 · 盘膝与垂袖', 'Detail · Lap and sleeves')
+        : text('局部 · 天王站姿', 'Detail · Stance');
+    $('stance').title = label;
+    $('stance').setAttribute('aria-label', label);
+    link.searchParams.set('angle', bodyAngle);
+    // The folded lap and all guardian poses belong to the Beta 19 study.
+    const latest = key === 'yunyin' && bodyAngle < 3;
+    $('bodyPair').href = latest ? presence.href : link.href;
+    $('bodyPair').title = latest
+      ? text('主尊造像 · Beta 19 与 20', 'Seated Shakyamuni · Beta 19 and 20')
+      : $('compareNew').textContent;
+  } else if (key.startsWith('king') && crop > 0) link.searchParams.set('angle', crop);
   else link.searchParams.delete('angle');
   $('compareNew').href = link.href;
 }
+all('[data-angle]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      hallStudy = null;
+      bodyAngle = Number(b.dataset.angle);
+      preset();
+    })
+);
 all('[data-detail]').forEach(
   (b) =>
     (b.onclick = () => {
@@ -101,16 +198,21 @@ if (en) {
     'Drag or use arrow keys to rotate. Scroll or pinch to zoom. Press 0 to reset.'
   );
 }
-function sync() {
+function studyURL(language) {
   const url = new URL(location.href);
-  url.searchParams.set('lang', en ? 'en' : 'zh-Hans');
-  url.searchParams.set('work', works[work].key);
+  const key = works[work < 0 ? init : work].key;
+  url.searchParams.set('lang', language);
+  url.searchParams.set('work', key);
   url.searchParams.delete('list');
-  if (works[work].key !== 'yunyin' || quiet || view || azimuth !== 0.976)
-    url.searchParams.delete('angle');
+  if (faceStudy === null) url.searchParams.delete('study');
+  else url.searchParams.set('study', faceStudy);
+  if (hallStudy === null) url.searchParams.delete('hallview');
+  else url.searchParams.set('hallview', hallStudy);
+  if (bodyAngle === 1 || bodyAngle === 2) url.searchParams.set('angle', bodyAngle);
+  else if (key !== 'yunyin' || quiet || view || azimuth !== 0.976) url.searchParams.delete('angle');
   if (quiet) url.searchParams.set('mode', 'shrine');
   else url.searchParams.delete('mode');
-  url.searchParams.set('view', views[view]);
+  url.searchParams.set('view', bodyAngle === 3 ? 'stance' : views[view]);
   if (!quiet && detail) url.searchParams.set('detail', String(detail));
   else url.searchParams.delete('detail');
   url.searchParams.set('finish', clay ? 'clay' : 'gilt');
@@ -118,26 +220,16 @@ function sync() {
   else url.searchParams.delete('light');
   if (catalog.open) url.searchParams.set('catalog', 'ming');
   else url.searchParams.delete('catalog');
+  return url;
+}
+function sync() {
   if (location.protocol !== 'file:')
     try {
-      history.replaceState(null, '', url);
+      history.replaceState(null, '', studyURL(en ? 'en' : 'zh-Hans'));
     } catch {}
 }
 $('lang').onclick = () => {
-  const url = new URL(location.href);
-  url.searchParams.set('lang', en ? 'zh-Hans' : 'en');
-  url.searchParams.set('work', works[Math.max(work, 0)].key);
-  if (quiet) url.searchParams.set('mode', 'shrine');
-  else url.searchParams.delete('mode');
-  url.searchParams.set('view', views[view]);
-  if (!quiet && detail) url.searchParams.set('detail', String(detail));
-  else url.searchParams.delete('detail');
-  url.searchParams.set('finish', clay ? 'clay' : 'gilt');
-  if (rake) url.searchParams.set('light', 'side');
-  else url.searchParams.delete('light');
-  if (catalog.open) url.searchParams.set('catalog', 'ming');
-  else url.searchParams.delete('catalog');
-  location.href = url;
+  location.href = studyURL(en ? 'zh-Hans' : 'en');
 };
 function link(parent, label, description, url) {
   const item = document.createElement('a'),
@@ -176,7 +268,31 @@ for (const [id, list] of Object.entries({ ming, field })) {
   for (const entry of list) link(id, entry[en], entry[2 + en], entry[4]);
 }
 for (const entry of library) link('library', entry[en], entry[2 + en], entry[4]);
+function linkHallStudy() {
+  const subject = works[work < 0 ? init : work].key === 'yunyin' && !quiet;
+  const url = new URL('reverence.html', $('compareNew').href);
+  url.searchParams.set('angle', subject ? (hallStudy ?? 2) : 2);
+  if (en) url.searchParams.set('lang', 'en');
+  if (params.get('pair') === '1') url.searchParams.set('mode', 'pair');
+  $('reverence').href = url.href;
+  $('reverenceLink').hidden = !subject || faceStudy !== null;
+  $('reverenceLink').href = url.href;
+}
+function linkFaceStudy() {
+  const subject = works[work < 0 ? init : work].key === 'yunyin' && !quiet;
+  const url = new URL('visage.html', $('compareNew').href);
+  const angle = faceStudy ?? (view === 5 ? 3 : view === 4 ? 2 : clay ? 5 : bodyAngle === 1 ? 1 : 0);
+  url.searchParams.set('angle', subject ? angle : 0);
+  if (en) url.searchParams.set('lang', 'en');
+  if (params.get('pair') === '1') url.searchParams.set('mode', 'pair');
+  $('visage').href = url.href;
+  $('visageLink').hidden = !subject;
+  $('visageLink').href = url.href;
+}
 function openCatalog() {
+  linkFaceStudy();
+  linkHallStudy();
+  if (work < 0) presenceLink(works[init].key);
   catalog.showModal();
   catalog.scrollTop = 0;
   if (work >= 0) sync();
@@ -377,6 +493,8 @@ function preset(keepAngle = false) {
   zoom = 1;
   panX = panY = 0;
   detailUI();
+  linkFaceStudy();
+  linkHallStudy();
   if (!keepAngle) {
     const frame = pose();
     azimuth = frame[6] || 0;
@@ -387,6 +505,8 @@ function preset(keepAngle = false) {
   if (work >= 0) sync();
 }
 function apply() {
+  linkFaceStudy();
+  linkHallStudy();
   select('clay', Number(clay));
   surface?.setClay(clay);
   surface?.setRake(rake);
@@ -459,6 +579,10 @@ async function choose(index) {
     release();
     work = index;
     quiet = hush;
+    if (quiet || w.key !== 'yunyin') {
+      faceStudy = null;
+      hallStudy = null;
+    }
     quietLayout();
     group = next;
     surface = light;
@@ -501,7 +625,8 @@ async function choose(index) {
     source.rel = 'noopener noreferrer';
     select('work', work);
     apply();
-    if (quiet || guardian || (first && view !== 0)) preset();
+    const directFace = w.key === 'yunyin' && params.get('view') === 'face' && !profile;
+    if (quiet || guardian || view === 1 || (first && (view !== 0 || directFace))) preset();
     else preset(true);
     pendingFrame = true;
     status.textContent = text('正在绘制…', 'Rendering…');
@@ -622,8 +747,11 @@ all('[data-clay]').forEach(
 all('[data-view]').forEach(
   (b) =>
     (b.onclick = () => {
+      faceStudy = null;
+      hallStudy = null;
       view = +b.dataset.view;
       detail = 0;
+      bodyAngle = 0;
       preset();
     })
 );

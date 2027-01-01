@@ -1,3 +1,4 @@
+import { poseGuardian } from './guardian-stance.js';
 import { diadem } from './diadem.js';
 // Original polychrome sculptures. The local +Z axis points out of the shrine.
 // Vertices carry pigment in linear light. Index contours are shared around each
@@ -150,10 +151,37 @@ function studio(study) {
       z + w * sin(tau * v),
     ]);
   }
+  // Record anatomical boundaries while the components are made. Apply the
+  // pose once, before computing normals and wear, in both mesh resolutions.
+  const sections = [];
+  function section(name) {
+    sections.push([pos.length, name]);
+  }
   function finish(id) {
+    if (sections.length) {
+      const pose = poseGuardian(Number(id[4]));
+      for (const [part, [first, name]] of sections.entries()) {
+        const end = sections[part + 1]?.[0] ?? pos.length;
+        const transform = pose[name];
+        for (let i = first; i < end; i += 3) {
+          const point = transform(pos[i], pos[i + 1], pos[i + 2]);
+          pos[i] = point[0];
+          pos[i + 1] = point[1];
+          pos[i + 2] = point[2];
+        }
+      }
+    }
     const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new T.Float32BufferAttribute(rgb, 3));
+    // Tiny index ranges let validation measure the pauldron without
+    // including ribbons, hands or weapons that cross the same plane.
+    if (sections.length)
+      geo.userData.parts = sections.map(([first, name], i) => ({
+        name,
+        first: first / 3,
+        end: (sections[i + 1]?.[0] ?? pos.length) / 3,
+      }));
     geo.setIndex(tri);
     geo.computeVertexNormals();
     const normals = geo.getAttribute('normal'),
@@ -188,6 +216,7 @@ function studio(study) {
     hoop,
     ring,
     finish,
+    section,
     start,
     stretch,
     handwork() {
@@ -1189,10 +1218,37 @@ function guardian(st, k) {
   // Greaves and overlapping rows of lamellar armour. Each hanging skirt
   // follows the knee beneath it, with a shorter hem over the forward leg.
   for (const j of sides) {
+    st.section('leg');
     const x = j * (s === j ? 0.458 : 0.336),
       z = j === s ? 0.219 : -0.16;
-    oval(dark, x, 0.356, z + 0.099, 0.226, 0.156, 0.321, 11, 7);
-    oval(binding, x, 0.281, z + 0.126, 0.227, 0.055, 0.32, 11, 5);
+    // A load-bearing sole, flush with the top of the stone and rising only
+    // as it approaches the curled toe. Keep the heel planted on both feet.
+    form(
+      dark,
+      [
+        [0.233, 0, 0, z + 0.071, x],
+        [0.233, 0.199, 0.304, z + 0.093, x],
+        [0.247, 0.219, 0.333, z + 0.099, x],
+        [0.278, 0.222, 0.342, z + 0.108, x],
+        [0.293, 0.218, 0.34, z + 0.108, x],
+        [0.312, 0.216, 0.335, z + 0.105, x],
+        [0.387, 0.208, 0.311, z + 0.087, x],
+        [0.455, 0.17, 0.21, z + 0.024, x],
+        [0.491, 0.151, 0.164, z, x],
+        [0.49, 0, 0, z, x],
+      ],
+      study ? 24 : 12,
+      ([a, b, c], t, v) => {
+        const toe = max(0, cos(t)) ** 4;
+        return [
+          a + j * 0.06 * toe,
+          b + 0.034 * toe,
+          c,
+          0.894 + 0.049 * sin(6 * t + v),
+          v < 0.19 ? dark : v < 0.39 ? binding : v < 0.55 ? leather : dark,
+        ];
+      }
+    );
     form(
       dark,
       [
@@ -1212,8 +1268,8 @@ function guardian(st, k) {
         [0.374, 0.143, 0.154, z, x],
         [0.562, 0.174, 0.181, z, x],
         [0.761, 0.187, 0.183, z, x * 0.962],
-        [0.961, 0.237, 0.219, z + 0.06, x * 0.866],
-        [1.123, 0.246, 0.221, z, x * 0.79],
+        [0.961, 0.218, 0.184, z + 0.019, x * 0.866],
+        [1.123, 0.212, 0.183, z * 0.59, x * 0.76],
         [1.472, 0.248, 0.231, 0.035, x * 0.75],
       ],
       14,
@@ -1224,17 +1280,18 @@ function guardian(st, k) {
         0.87 + 0.13 * cos(6 * t + 11 * v),
       ]
     );
-    for (const y of [0.48, 0.746]) hoop(gilt, x, y, z, 0.17, 0.173, 0.012, 12);
-    oval(binding, x * 0.926, 0.848, z + 0.177, 0.166, 0.198, 0.066, 10, 5);
-    oval(iron, x * 0.926, 0.85, z + 0.208, 0.143, 0.181, 0.051, 8, 6);
+    for (const y of [0.48, 0.746])
+      hoop(binding, x, y, z, y === 0.48 ? 0.181 : 0.212, y === 0.48 ? 0.184 : 0.216, 0.014, 12);
+    oval(binding, x * 0.926, 0.848, z + 0.177, 0.192, 0.17, 0.086, 10, 5);
+    oval(iron, x * 0.926, 0.85, z + 0.208, 0.162, 0.148, 0.079, 8, 6);
     for (let m = 0; m < 3; m++) {
       const h = 0.488 + 0.084 * m;
       surface(m === 1 ? iron : dark, study ? 44 : 12, study ? 8 : 3, (u, v) => {
         const a = u * tau,
-          fc = 0.181 + 0.008 * m + 0.007 * sin(v * PI);
+          fc = 0.185 + 0.014 * m + 0.008 * sin(v * PI);
         return [
           x + sin(a) * fc,
-          h + 0.084 * v + 0.021 * cos(a),
+          h + 0.084 * v + 0.012 * cos(a),
           z + cos(a) * fc,
           0.876 + 0.12 * cos(a * 8),
           v === 0 ? binding : v === 1 ? dark : iron,
@@ -1242,8 +1299,55 @@ function guardian(st, k) {
       });
     }
 
+    if (study) {
+      // Chase a raised leaf into each knee boss and turn a fine copper lip
+      // around the edge. Seat the details on the same ellipsoid as the iron.
+      const boss = (u, v, r = 0) => [
+        x * 0.926 + u * 0.162,
+        0.85 + v * 0.148,
+        z + 0.208 + 0.079 * sqrt(max(0, 1 - u * u - v * v)) + r,
+      ];
+      for (const [r, c] of [
+        [0.85, binding],
+        [0.72, gilt],
+      ]) {
+        const rim = Array.from({ length: 33 }, (_, i) =>
+          boss(r * sin((i * PI) / 16), r * cos((i * PI) / 16), -0.002)
+        );
+        pipe(c, rim, r > 0.8 ? 0.009 : 0.0045, 36, 4);
+      }
+      for (const flank of sides) {
+        for (let leaf = 0; leaf < 3; leaf++) {
+          const vine = Array.from({ length: 12 }, (_, i) => {
+            const t = i / 11;
+            return boss(flank * (0.49 - 0.052 * leaf) * sin(t * PI), -0.59 + 0.293 * leaf + 0.52 * t);
+          });
+          pipe(leaf === 1 ? gilt : binding, vine, taper(0.012), 14, 4);
+        }
+      }
+      for (let b = 0; b < 3; b++) {
+        const y = 0.53 + 0.084 * b,
+          rad = 0.195 + 0.014 * b;
+        for (let n = 0; n < 9; n++) {
+          const a = (n - 4) * 0.36;
+          oval(
+            binding,
+            x + rad * sin(a),
+            y + 0.012 * cos(a),
+            z + rad * cos(a),
+            0.009,
+            0.009,
+            0.009,
+            6,
+            4
+          );
+        }
+      }
+    }
+
     // Split tassets flare past each knee. Harness under the rows of
     // interlocking iron scales also provides the distant silhouette.
+    st.section('skirt');
     const tasset = (a, h, r = 0) => {
       const f = 1 - h / 1.17,
         t = sin(a),
@@ -1276,6 +1380,7 @@ function guardian(st, k) {
       }
   }
   st.stretch(legs, 0.234, 1.158, 0.993);
+  st.section('chest');
   const plate = st.start();
 
   // A ribbed jack below the two raised circular breast guards. The leading
@@ -1305,6 +1410,7 @@ function guardian(st, k) {
         );
     }
   st.stretch(plate, 2.512, 0.76);
+  st.section('waist');
   const waist = st.start();
   // Broad leather waist strap, scalloped central lappet and chased buckle.
   form(
@@ -1404,6 +1510,23 @@ function guardian(st, k) {
   );
   st.stretch(waist, 0.234, 1.144);
 
+  st.section('chest');
+  // The neck extends into the skull and the collar, even on the raised
+  // shoulder. The last two rings are the turned edge of the lining.
+  form(
+    paint,
+    [
+      [2.457, 0.257, 0.231, 0.015],
+      [2.568, 0.226, 0.195, 0.023],
+      [2.648, 0.199, 0.18, 0.033],
+      [2.713, 0.203, 0.197, 0.042],
+      [2.813, 0.224, 0.21, 0.045],
+    ],
+    study ? 32 : 14,
+    ([x, y, z], a, v) => [x, y, z, 0.79 + 0.08 * cos(a * 6), v < 0.6 ? dark : paint]
+  );
+  hoop(binding, 0, 2.581, 0, 0.275, 0.242, 0.012, 16);
+  hoop(iron, 0, 2.599, 0, 0.256, 0.231, 0.014, 16);
   // Raised collar and twin bossed breast guards. The bronze rings and
   // radiating ribs are formed on the same convex surface as the lacquer.
   form(
@@ -1414,8 +1537,8 @@ function guardian(st, k) {
       [2.38, 0.531, 0.382],
       [2.438, 0.461, 0.336],
       [2.499, 0.356, 0.281],
-      [2.544, 0.313, 0.268],
-      [2.58, 0.301, 0.262],
+      [2.531, 0.308, 0.261],
+      [2.551, 0.288, 0.246],
       [2.641, 0.218, 0.214],
     ],
     study ? 46 : 24,
@@ -1424,10 +1547,11 @@ function guardian(st, k) {
       y + 0.164 * sin(a) ** 2 * (1 - v) ** 0.83,
       z,
       0.91 + 0.08 * sin(24 * v),
-      v === 0 || abs(v - 5 / 7) < 0.01 ? binding : v > 0.62 ? dark : lacquer,
+      v === 0 || abs(v - 5 / 7) < 0.01 ? binding : v > 0.62 ? dark : v > 0.5 ? iron : lacquer,
     ]
   );
   for (const j of sides) {
+    st.section('boss');
     const nx = 0.452 * j,
       nz = 0.892,
       studs = [10, 12, 8, 14][k];
@@ -1565,6 +1689,7 @@ function guardian(st, k) {
       const [x, y, z] = guard(tau * u, 1, -0.187 * h);
       return [x, y, z, 0.75, h === 0 ? binding : dark];
     });
+    st.section('shoulder');
     // Domed shoulder lames. Their top springs from the collar outwards
     // and falls into the side of the upper arm, with a double rolled lip.
     const shell = (a, h, r = 0) => {
@@ -2043,6 +2168,7 @@ function guardian(st, k) {
         }
       }
     }
+    st.section('ribbon');
     const fly = reflect(j, [
       [0.31, 2.398, -0.217],
       [0.64, 2.49 + 0.12 * j * s, -0.359],
@@ -2073,6 +2199,7 @@ function guardian(st, k) {
       ];
     });
   }
+  st.section('head');
   head(st, 'guardian', 0, 2.942, 0.065, 0.293, 0.346, 0.313, paint, k);
   // Laminated gilt wings frame the ears. Their inlaid flutes taper with
   // the narrowing leaf rather than finishing in the air beyond the rim.
@@ -2134,6 +2261,7 @@ function guardian(st, k) {
       y = pt[1];
     const joint = new V(j * 0.806, 1.741 + 0.18 * (y - 1.75), 0.176);
     const wrist = new V(...pt);
+    st.section('arm');
     const sleeve = [
       [j * 0.681, 2.291, 0.01],
       [j * 0.763, 1.977, 0.047],
@@ -2230,6 +2358,7 @@ function guardian(st, k) {
       const p = new V(...mouth(a, r)).addScaledVector(forward, along * length);
       return [...p.toArray(), 0.944 - 0.41 * v ** 3, pigment];
     });
+    st.section('hand');
     guardianHand(st, k, j, wrist.clone().addScaledVector(forward, -0.063).toArray(), paint);
   }
   if (k === 0) {

@@ -1,0 +1,909 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#15110e" />
+    <title>主尊与四大天王 · 身姿对照 · 云隐寺</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --gold: #edc68e;
+        --rule: #e1b47538;
+        --muted: #ceb89c;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #14100d radial-gradient(ellipse at 34% 40%, #2b2219, transparent 75%) fixed;
+        color: #f4e6cf;
+        font:
+          16px/1.55 'Noto Serif SC',
+          'Songti SC',
+          STSong,
+          serif;
+        padding: env(safe-area-inset-top) max(4vw, env(safe-area-inset-right))
+          env(safe-area-inset-bottom) max(4vw, env(safe-area-inset-left));
+      }
+      a,
+      button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: none;
+        color: var(--gold);
+        font: inherit;
+        min-height: 44px;
+        text-decoration: none;
+        border: 0;
+        cursor: pointer;
+        padding: 0;
+      }
+      a:hover,
+      button:hover {
+        color: #fff6e0;
+      }
+      :focus-visible,
+      #guide:focus-within {
+        outline: 2px solid var(--gold);
+        outline-offset: 3px;
+      }
+      header,
+      main {
+        max-width: 1280px;
+        margin: auto;
+      }
+      header,
+      nav,
+      .brand,
+      .actions,
+      .heading,
+      .controls,
+      figcaption,
+      #toggle {
+        display: flex;
+        align-items: center;
+      }
+      header {
+        justify-content: space-between;
+        min-height: 70px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .brand {
+        gap: 13px;
+        font-size: 21px;
+        letter-spacing: 0.11em;
+      }
+      .seal {
+        display: grid;
+        place-items: center;
+        width: 31px;
+        height: 39px;
+        border: 3px double #c57e52;
+        background: #823d2c;
+        border-radius: 5px;
+        color: #fee6bc;
+        font:
+          14px/1.08 STSong,
+          serif;
+        letter-spacing: 0;
+      }
+      nav {
+        gap: 22px;
+        font-size: 15px;
+      }
+      #lang {
+        font: 14px system-ui;
+        min-width: 44px;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(338px, 29vw, 394px);
+        grid-template-areas: 'pair who' 'pair how';
+        grid-template-rows: 1fr 1fr;
+        column-gap: clamp(22px, 4.2vw, 62px);
+        padding: 24px 0;
+        min-height: calc(100svh - 70px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        align-items: center;
+      }
+      .who {
+        grid-area: who;
+        align-self: end;
+      }
+      .how {
+        grid-area: how;
+        align-self: start;
+      }
+      .heading {
+        font: 14px/1.5 system-ui;
+        letter-spacing: 0.085em;
+        color: var(--gold);
+        justify-content: space-between;
+      }
+      #count {
+        letter-spacing: 0.12em;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      h1 {
+        margin: 10px 0 14px;
+        font-weight: 400;
+        font-size: clamp(30px, 3vw, 42px);
+        line-height: 1.35;
+        letter-spacing: 0.04em;
+      }
+      .choices {
+        display: grid;
+        grid-auto-columns: minmax(0, 1fr);
+        grid-auto-flow: column;
+      }
+      #works {
+        border-bottom: 1px solid var(--rule);
+      }
+      #works button {
+        border-bottom: 2px solid transparent;
+        color: var(--muted);
+        letter-spacing: 0.07em;
+      }
+      #works button[aria-pressed='true'] {
+        border-color: var(--gold);
+        color: #ffe4b4;
+      }
+      .choices button:focus-visible {
+        outline-offset: -3px;
+      }
+      figure {
+        grid-area: pair;
+        width: 100%;
+        max-width: max(420px, calc((100svh - 178px) * 4 / 3));
+        margin: 0;
+        justify-self: center;
+      }
+      #frame {
+        position: relative;
+        aspect-ratio: 4/3;
+        background: #19110c;
+        box-shadow: 0 18px 50px #0003;
+        border-radius: 6px;
+      }
+      #frame::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        border: 1px solid #ae885260;
+        border-radius: inherit;
+        background: linear-gradient(
+          90deg,
+          transparent calc(50% - 0.5px),
+          #cfab7557 calc(50% - 0.5px) calc(50% + 0.5px),
+          transparent calc(50% + 0.5px)
+        );
+      }
+      #images {
+        display: flex;
+        border-radius: inherit;
+        overflow: hidden;
+      }
+      #images > div {
+        width: 50%;
+        overflow: hidden;
+      }
+      #images img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 2/3;
+        object-fit: contain;
+        user-select: none;
+        -webkit-user-drag: none;
+        transform-origin: var(--focus-x, 50%) var(--focus-y, 50%);
+      }
+      #images[data-zoom='2'] {
+        touch-action: none;
+        cursor: grab;
+      }
+      #images[data-zoom='2']:active {
+        cursor: grabbing;
+      }
+      #images[data-zoom='2'] img {
+        transform: scale(2);
+      }
+      figcaption {
+        position: relative;
+        text-align: center;
+        font: 14px/1.55 system-ui;
+        color: var(--muted);
+        min-height: 44px;
+      }
+      figcaption span {
+        flex: 1;
+        letter-spacing: 0.08em;
+      }
+      figcaption span + span {
+        color: var(--gold);
+      }
+      #zoom {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        min-width: 56px;
+        gap: 5px;
+        font-size: 13px;
+      }
+      #zoom:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      #zoom[aria-pressed='true'] {
+        color: #ffebcd;
+      }
+      #message:not([hidden]) {
+        display: grid;
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        place-items: center;
+        color: var(--gold);
+        background: #19110c;
+        border-radius: inherit;
+      }
+      .controls {
+        margin: 24px 0 16px;
+        gap: 16px;
+      }
+      #angles {
+        flex: 1;
+        border: 1px solid var(--rule);
+        background: #110a063d;
+        border-radius: 5px;
+        overflow: hidden;
+      }
+      #angles button {
+        color: var(--muted);
+        font: 15px system-ui;
+        white-space: nowrap;
+      }
+      #angles button + button {
+        border-left: 1px solid var(--rule);
+      }
+      #angles button[aria-pressed='true'] {
+        background: #edc68e22;
+        color: #ffe4b4;
+      }
+      #works button:hover,
+      #angles button:hover {
+        color: white;
+      }
+      #toggle {
+        gap: 8px;
+        color: var(--muted);
+        font: 14px system-ui;
+      }
+      #toggle[aria-pressed='true'],
+      #toggle:hover {
+        color: #ffe4b4;
+      }
+      #toggle[aria-pressed='true'] svg {
+        background: #edc68e22;
+      }
+      #toggle svg {
+        width: 22px;
+        height: 22px;
+        border: 1px solid currentColor;
+        border-radius: 4px;
+      }
+      #guide {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+      }
+      #height {
+        position: absolute;
+        top: 0;
+        left: calc(50% - 24px);
+        width: 48px;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        writing-mode: vertical-lr;
+        direction: rtl;
+        cursor: ns-resize;
+        touch-action: none;
+        pointer-events: auto;
+      }
+      #line {
+        position: absolute;
+        width: 100%;
+        bottom: 50%;
+        height: 1px;
+        background: #ffdd99de;
+        box-shadow: 0 1px 3px #000c;
+      }
+      #line::before {
+        content: '';
+        display: block;
+        width: 27px;
+        height: 27px;
+        margin: auto;
+        transform: translateY(-50%);
+        border: 1px solid #f5d9a5;
+        border-radius: 50%;
+        background: #302317
+          url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23f5d9a5' stroke-width='1.5'%3E%3Cpath d='M6 7l4-4 4 4m-8 6 4 4 4-4'/%3E%3C/svg%3E")
+          center/18px no-repeat;
+      }
+      #note {
+        color: #dccbb4;
+        margin: 0 0 20px;
+        line-height: 1.8;
+        min-height: 3.6em;
+        text-wrap: pretty;
+      }
+      .actions {
+        flex-wrap: wrap;
+        gap: 0 22px;
+        font-size: 15px;
+      }
+      #inspect {
+        background: var(--gold);
+        color: #2f1e0f;
+        border-radius: 24px;
+        padding: 0 20px;
+        gap: 8px;
+      }
+      #inspect:hover {
+        background: #ffe0b0;
+      }
+      :lang(en) .brand,
+      :lang(en) #works button,
+      :lang(en) h1 {
+        letter-spacing: 0;
+      }
+      :lang(en) #works button,
+      :lang(en) #angles button {
+        font: 14px system-ui;
+      }
+      :lang(en) .heading {
+        letter-spacing: 0;
+      }
+      :lang(en) #note {
+        min-height: 5.4em;
+      }
+      @media (max-width: 840px) and (min-height: 501px), (max-width: 659px) {
+        header {
+          min-height: 56px;
+        }
+        nav {
+          gap: 8px;
+          font-size: 14px;
+        }
+        .brand {
+          gap: 9px;
+          font-size: 17px;
+        }
+        .seal {
+          width: 25px;
+          height: 32px;
+          font-size: 12px;
+        }
+        main {
+          grid-template-areas: 'who' 'pair' 'how';
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto;
+          min-height: 0;
+          max-width: 620px;
+          padding: 14px 0 20px;
+        }
+        .heading {
+          font-size: 13px;
+        }
+        h1 {
+          margin: 4px 0;
+          font-size: 26px;
+        }
+        figure {
+          margin: 14px 0 0;
+        }
+        figcaption {
+          font-size: 13px;
+        }
+        .controls {
+          margin: 3px 0 10px;
+          gap: 12px;
+        }
+        #note,
+        :lang(en) #note {
+          min-height: 0;
+          font-size: 15px;
+          line-height: 1.65;
+          margin-bottom: 12px;
+        }
+        .actions {
+          gap: 0 15px;
+        }
+      }
+      @media (max-width: 390px) {
+        #toggle {
+          min-width: 44px;
+        }
+        #toggle span {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          clip-path: inset(50%);
+          overflow: hidden;
+          white-space: nowrap;
+        }
+      }
+      @media (max-width: 370px) {
+        .brand {
+          font-size: 15px;
+        }
+        nav {
+          gap: 2px;
+        }
+        h1 {
+          font-size: 23px;
+        }
+        :lang(en) #works button,
+        :lang(en) #angles button {
+          font-size: 12px;
+        }
+        .controls {
+          gap: 8px;
+        }
+        #toggle {
+          gap: 5px;
+        }
+        #inspect {
+          padding: 0 13px;
+        }
+        .actions {
+          font-size: 14px;
+          gap: 0 12px;
+        }
+      }
+      @media (min-width: 660px) and (max-height: 500px) {
+        header {
+          min-height: 46px;
+        }
+        main {
+          grid-template-columns: minmax(0, 1fr) 310px;
+          gap: 0 18px;
+          min-height: calc(100svh - 46px);
+          padding: 8px 0;
+        }
+        figure {
+          max-width: max(280px, calc((100svh - 100px) * 4 / 3));
+        }
+        h1 {
+          margin: 2px 0;
+          font-size: 24px;
+        }
+        #note,
+        :lang(en) #note {
+          font-size: 14px;
+          min-height: 0;
+          line-height: 1.5;
+          margin-bottom: 8px;
+        }
+        .controls {
+          margin: 8px 0;
+          gap: 10px;
+        }
+        .actions {
+          font-size: 14px;
+          gap: 0 14px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="seal" aria-hidden="true">云<br />隐</span>
+        <span data-en="Buddha &amp; Guardians">主尊与四大天王</span>
+      </div>
+      <nav>
+        <a id="lang" lang="en" href="?lang=en">EN</a>
+        <a id="home" href="./?start=hall" data-en="Temple">返回寺院</a>
+      </nav>
+    </header>
+    <main>
+      <section class="who">
+        <div class="heading">
+          <span id="hall"></span>
+          <span id="count"></span>
+        </div>
+        <h1 id="name" aria-live="polite"></h1>
+        <div class="choices" id="works" role="group" aria-label="选择造像">
+          <button data-en="Buddha">主尊</button>
+          <button data-en="Pipa">持国</button>
+          <button data-en="Sword">增长</button>
+          <button data-en="Dragon">广目</button>
+          <button data-en="Parasol">多闻</button>
+        </div>
+      </section>
+      <figure aria-labelledby="name">
+        <div id="frame">
+          <div id="images"></div>
+          <div id="guide" hidden>
+            <div id="line"></div>
+            <input
+              id="height"
+              type="range"
+              orient="vertical"
+              min="0"
+              max="1000"
+              value="500"
+              aria-label="上下移动水平线"
+              aria-orientation="vertical"
+            />
+          </div>
+          <div id="message" role="status">载入中…</div>
+        </div>
+        <figcaption>
+          <span>Beta 18</span><span>Beta 19</span>
+          <button id="zoom" aria-controls="images" aria-pressed="false" disabled>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.6"
+              aria-hidden="true"
+            >
+              <circle cx="8.5" cy="8.5" r="6.5" />
+              <path d="M13 13l5 5" />
+            </svg>
+            <b id="scale">2×</b>
+          </button>
+        </figcaption>
+      </figure>
+      <section class="how">
+        <div class="controls">
+          <div class="choices" id="angles" role="group" aria-label="观察角度">
+            <button data-en="Front">正面</button>
+            <button data-en="¾ view">斜侧</button>
+            <button data-en="Side">侧面</button>
+            <button data-en="Detail">局部</button>
+          </div>
+          <button id="toggle" aria-pressed="false" aria-controls="guide">
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <path d="M2 12h20 M8 8l4-4 4 4m-8 8 4 4 4-4" />
+            </svg>
+            <span data-en="Guide">辅助线</span>
+          </button>
+        </div>
+        <p id="note" aria-live="polite"></p>
+        <div class="actions">
+          <a id="inspect" href="./bronze.html?work=yunyin&amp;view=full">
+            <svg
+              width="21"
+              height="21"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              aria-hidden="true"
+            >
+              <path d="M12 2 2 7.5v9L12 22l10-5.5v-9L12 2Zm0 20V13L2 7.5M12 13l10-5.5" />
+            </svg>
+            <span data-en="View in 3D">旋转近观</span>
+          </a>
+          <a id="archive" href="./proportions18.html#yunyin" data-en="Beta 17 vs 18"
+            >对照 Beta 17 与 18</a
+          >
+        </div>
+      </section>
+    </main>
+    <script>
+      const by = (id) => document.getElementById(id);
+      const en = new URLSearchParams(location.search).get('lang') === 'en';
+      const t = (zh, english) => (en ? english : zh);
+      if (en) {
+        document.documentElement.lang = 'en';
+        document.title = 'Buddha and Guardians · Poses · Yunyin Temple';
+        document.querySelectorAll('[data-en]').forEach((el) => (el.textContent = el.dataset.en));
+        by('lang').textContent = '中文';
+        by('lang').lang = 'zh-Hans';
+        by('works').setAttribute('aria-label', 'Choose a sculpture');
+        by('angles').setAttribute('aria-label', 'Viewing angle');
+        by('height').setAttribute('aria-label', 'Move the horizontal guide up or down');
+      }
+      const sculptures = [
+        ['yunyin', '释迦牟尼坐像', 'Seated Shakyamuni'],
+        ['king0', '持国天王 · 琵琶', 'Dhritarashtra'],
+        ['king1', '增长天王 · 宝剑', 'Virudhaka'],
+        ['king2', '广目天王 · 游龙', 'Virupaksha'],
+        ['king3', '多闻天王 · 宝伞', 'Vaishravana'],
+      ];
+      const seatedNotes = [
+        [
+          '沿两肩向下看，比较袖口落在膝上的位置，再看盘膝的轮廓。',
+          'Follow the robe from the shoulders to the cuffs resting on the folded legs.',
+        ],
+        [
+          '从斜侧看双膝的起伏，留意袈裟从肘弯垂下时形成的长褶。',
+          'Notice the rise of each knee and the long folds hanging from the elbows.',
+        ],
+        [
+          '从侧面看腰背如何落向莲座，再沿袖口看向膝头。',
+          'Trace the back down to the lotus seat, then follow the cuff towards the knee.',
+        ],
+        [
+          '看两腿交叠处的衣褶走向，比较手印下方与膝头之间的高低。',
+          'Follow the folds across the crossed shins. Compare the fabric beneath the hands with the curve of each knee.',
+        ],
+      ];
+      const guardianNotes = [
+        [
+          '先看肩甲与腰带的倾斜方向，再看两脚怎样撑住身体。',
+          'Compare the tilt of the shoulders and belt, then see how the feet support the body.',
+        ],
+        [
+          '从肩头看到胯部，留意持物的一侧与两脚前后位置的关系。',
+          'Follow the shoulders down to the hips. Compare the position of the object with the staggered feet.',
+        ],
+        [
+          '沿腰带看向膝盖和靴底，观察屈膝与落脚的位置。',
+          'Trace the waist, bent knee and ankle to where the sole meets the plinth.',
+        ],
+        [
+          '比较两膝弯曲的幅度和靴尖朝向，看看身体的重量落在哪只脚上。',
+          'Compare the bend of the knees and the direction of the toes. Which leg carries the weight?',
+        ],
+      ];
+      const images = by('images'),
+        zoom = by('zoom');
+      let magnified = false,
+        pan = null,
+        focusX = 50,
+        focusY = 50;
+      function focusAt(x, y) {
+        focusX = Math.min(100, Math.max(0, x));
+        focusY = Math.min(100, Math.max(0, y));
+        images.style.setProperty('--focus-x', focusX + '%');
+        images.style.setProperty('--focus-y', focusY + '%');
+      }
+      function setScale(active) {
+        magnified = active;
+        pan = null;
+        focusAt(50, 50);
+        images.setAttribute('data-zoom', active ? '2' : '1');
+        zoom.setAttribute('aria-pressed', String(active));
+        zoom.setAttribute(
+          'aria-label',
+          active ? t('恢复原大', 'Reset both images') : t('同步放大两倍', 'Zoom both images to 2×')
+        );
+        by('scale').textContent = active ? '1×' : '2×';
+      }
+      zoom.onclick = () => {
+        setScale(!magnified);
+        describe();
+      };
+      zoom.onkeydown = (e) => {
+        if (!magnified || e.ctrlKey || e.metaKey || e.altKey) return;
+        const delta = { ArrowUp: [0, -5], ArrowDown: [0, 5], ArrowLeft: [-5, 0], ArrowRight: [5, 0] }[
+          e.key
+        ];
+        if (e.key === 'Escape') zoom.click();
+        else if (Array.isArray(delta)) {
+          e.preventDefault();
+          focusAt(focusX + delta[0], focusY + delta[1]);
+        }
+      };
+      images.onpointerdown = (e) => {
+        if (!magnified || !e.isPrimary || e.button !== 0) return;
+        e.preventDefault();
+        const { width, height } = images.getBoundingClientRect();
+        if (!width || !height) return;
+        zoom.focus({ preventScroll: true });
+        pan = {
+          id: e.pointerId,
+          x: e.clientX,
+          y: e.clientY,
+          width: width / 2,
+          height,
+          fx: focusX,
+          fy: focusY,
+        };
+        images.setPointerCapture(e.pointerId);
+      };
+      images.onpointermove = (e) => {
+        if (!pan || e.pointerId !== pan.id) return;
+        focusAt(
+          pan.fx + (100 * (pan.x - e.clientX)) / pan.width,
+          pan.fy + (100 * (pan.y - e.clientY)) / pan.height
+        );
+      };
+      images.onpointerup =
+        images.onpointercancel =
+        images.onlostpointercapture =
+          (e) => {
+            if (pan && e.pointerId === pan.id) pan = null;
+          };
+      let work,
+        angle,
+        request = 0;
+      const works = [...by('works').children],
+        angles = [...by('angles').children];
+      function describe() {
+        const notes = sculptures[work][0] === 'yunyin' ? seatedNotes : guardianNotes;
+        by('note').textContent = magnified
+          ? t(
+              '拖动任一幅图，两边同步移动。点 1× 恢复原大。',
+              'Drag either image to move both. Select 1× to reset.'
+            )
+          : by('guide').hidden
+            ? t(...notes[angle])
+            : t(
+                '上下拖动中央圆点，用水平线比较两版相同部位的高度。',
+                'Drag the centre handle up or down to compare heights across both views.'
+              );
+      }
+      async function loadPair(key, view, label) {
+        const id = ++request;
+        const message = by('message');
+        message.textContent = t('载入中…', 'Loading…');
+        message.hidden = false;
+        zoom.disabled = true;
+        images.replaceChildren();
+        try {
+          // Decode off screen so a fast switch can never mix two different views.
+          const pair = await Promise.all(
+            [18, 19].map(async (version) => {
+              const img = new Image();
+              img.alt = label + ' · Beta ' + version;
+              img.src = './pairs/v19/' + key + '-' + version + '-' + view + '.webp';
+              img.draggable = false;
+              await img.decode();
+              const half = document.createElement('div');
+              half.replaceChildren(img);
+              return half;
+            })
+          );
+          if (id !== request) return;
+          images.replaceChildren(...pair);
+          zoom.disabled = false;
+          message.hidden = true;
+        } catch {
+          if (id !== request) return;
+          const retry = document.createElement('button');
+          retry.textContent = t('未能载入，点此重试', 'Could not load. Try again');
+          retry.onclick = () => loadPair(key, view, label);
+          message.replaceChildren(retry);
+        }
+      }
+      function select(index, view) {
+        work = index;
+        angle = view;
+        setScale(false);
+        const [key, zh, english] = sculptures[work];
+        const seated = key === 'yunyin';
+        const title = t(zh, english);
+        by('hall').textContent = seated
+          ? t('大雄宝殿　·　盘膝与袈裟', 'Main Hall · Seated pose')
+          : t('雨花殿　·　站姿与重心', 'Yuhua Hall · Stance');
+        by('name').textContent = title;
+        by('count').textContent = '0' + (work + 1) + ' / 05';
+        works.forEach((b, i) => b.setAttribute('aria-pressed', String(i === work)));
+        angles.forEach((b, i) => b.setAttribute('aria-pressed', String(i === angle)));
+        describe();
+        const lang = en ? '&lang=en' : '';
+        by('inspect').href =
+          './bronze.html?work=' +
+          key +
+          '&view=' +
+          (angle === 3 ? 'stance' : 'full') +
+          (angle === 1 || angle === 2 ? '&angle=' + angle : '') +
+          lang;
+        // Beta 18 only has three full-figure cameras. Return a detail to the front view.
+        by('archive').href =
+          './proportions18.html?angle=' + (angle === 3 ? 0 : angle) + lang + '#' + key;
+        by('home').href =
+          (seated ? './?start=hall&look=detail' : './?start=kings&look=detail&statue=' + key) +
+          '&lang=' +
+          t('zh-Hans', 'en');
+        by('lang').href = '?lang=' + t('en', 'zh-Hans') + '&angle=' + angle + '#' + key;
+        const url = new URL(location.href);
+        url.hash = key;
+        url.searchParams.delete('work');
+        url.searchParams.set('angle', angle);
+        try {
+          history.replaceState(null, '', url);
+        } catch {
+          /* Standalone file URLs may be read-only. */
+        }
+        loadPair(key, angle, title + ' · ' + angles[angle].textContent);
+      }
+      function choices(buttons, choose) {
+        buttons.forEach((b, i) => {
+          b.onclick = () => choose(i);
+          b.onkeydown = (e) => {
+            if (e.altKey || e.ctrlKey || e.metaKey) return;
+            const next = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: buttons.length - 1 }[
+              e.key
+            ];
+            if (!Number.isInteger(next)) return;
+            e.preventDefault();
+            const j = (next + buttons.length) % buttons.length;
+            buttons[j].focus({ preventScroll: true });
+            choose(j);
+          };
+        });
+      }
+      choices(works, (i) => select(i, angle));
+      choices(angles, (i) => select(work, i));
+      const height = by('height');
+      function draw(value) {
+        height.value = value;
+        const pct = height.valueAsNumber / 10 + '%';
+        by('line').style.bottom = pct;
+        height.setAttribute(
+          'aria-valuetext',
+          t('距画面底部 ' + pct, pct + ' from the bottom of the image')
+        );
+      }
+      height.oninput = () => draw(height.value);
+      // Map the full rail to the image. Native ranges inset the thumb from both ends.
+      let drag = null;
+      function move(e) {
+        if (drag !== e.pointerId) return;
+        const rect = height.getBoundingClientRect();
+        if (rect.height) draw(Math.round(((rect.bottom - e.clientY) * 1000) / rect.height));
+      }
+      height.onpointerdown = (e) => {
+        if (!e.isPrimary || e.button !== 0) return;
+        e.preventDefault();
+        height.focus({ preventScroll: true });
+        drag = e.pointerId;
+        height.setPointerCapture(drag);
+        move(e);
+      };
+      height.onpointermove = move;
+      height.onpointerup =
+        height.onpointercancel =
+        height.onlostpointercapture =
+          (e) => {
+            if (e.pointerId === drag) drag = null;
+          };
+      by('toggle').onclick = () => {
+        by('guide').hidden = !by('guide').hidden;
+        by('toggle').setAttribute('aria-pressed', String(!by('guide').hidden));
+        if (!by('guide').hidden) height.focus({ preventScroll: true });
+        describe();
+      };
+      height.onkeydown = (e) => {
+        if (e.key === 'Escape') {
+          by('toggle').click();
+          by('toggle').focus({ preventScroll: true });
+        }
+      };
+      function restore() {
+        const query = new URLSearchParams(location.search);
+        const key = location.hash.slice(1) || query.get('work');
+        const view = Number(query.get('angle'));
+        const index = sculptures.findIndex(([id]) => id === key);
+        select(
+          index < 0 ? 0 : index,
+          Number.isInteger(view) && view >= 0 && view < angles.length ? view : 0
+        );
+      }
+      window.addEventListener('hashchange', restore);
+      draw(500);
+      restore();
+    </script>
+  </body>
+</html>

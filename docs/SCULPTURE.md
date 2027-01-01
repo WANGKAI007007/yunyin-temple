@@ -1,4 +1,131 @@
-# 诸殿造像 · Beta 17
+# 诸殿造像 · Beta 22
+
+## 殿中仰观 · Beta 22
+
+### 从实拍取形
+
+[天台山景区](https://www.ttsly.com.cn/scenicdetail.jspx?id=56)介绍大雄宝殿主尊为贴金青铜坐像，双睑微合。用[殿内正面照片](https://www.sohu.com/a/820762287_121948408)和[另一张全身仰拍](https://loloto.pixnet.net/blog/posts/44597761)观察面宽、耳垂、肩宽和盘膝。用[国清讲寺法会的斜仰照片](https://www.putuo.org.cn/article/news/5638.shtml)辨认下颌、颈项与上身的关系。
+
+两张正面照片里，脸宽约占两膝外缘间距的 23% 至 25%。这一估算受视点、焦距、遮挡和边缘位置影响。额顶和头光接近，数值只用来选择造型方向。未取得实物扫描、相机标定或正侧位测绘数据。没有把照片投射到模型上，也没有将照片打包。
+
+![蒲团位的同机位渲染，左为 Beta 21，右为 Beta 22](shakyamuni-22.jpg)
+
+### 模型与镜头
+
+在殿门位置，以宽 840 高 960 的画幅、46° 垂直视场投影。脸宽取头部表面水平跨度，不含耳朵和发髻。分母取双膝外缘的水平跨度，排除莲座和背光。仰视时膝比脸更靠近观察者，换到蒲团以后不应照搬殿门的比例。
+
+| 殿门投影量 | Beta 21 | Beta 22 |
+| --- | ---: | ---: |
+| 脸宽占膝宽 | 21.7% | 24.0% |
+| 含耳宽占膝宽 | 26.5% | 29.2% |
+| 髻顶至下颌占膝宽 | 29.1% | 30.5% |
+| 肩宽占膝宽 | 58.1% | 58.1% |
+
+头部绕模型横轴的俯角从约 14.7° 调到 19.5°。试过 16°、18°、21° 的姿态，综合正面眼神、侧面颈纹与下颌轮廓选用当前值。眼睑和瞳色随头部整体旋转。相机移动时目光保持固定。上睑与眼仁之间留有少量深浅变化，仰观时能看见瞳仁。侍立像沿用自己的下颌截面。
+
+四个实景位置取自 [closeup.js](../web/closeup.js)。在对照页选择「入殿参拜」会使用所选的透视机位，手机窄屏适当扩大视野。设备降级到轻量全景时，改用殿内固定点的全身或面部构图。第五、第六幅为近观室正交渲染，方便单独核对眉眼和侧影。旋转近观使用独立背景，光照与透视同殿内有差异。
+
+### 验证与重现
+
+[投影与可见性测试](../tests/pose22.test.mjs)先投影漫游及高密度网格，再从殿门、殿中和蒲团分别向两个瞳仁发射射线，检查首个交点及顶点色。测试只约束造型、遮挡和渲染一致性，无法量化神韵。
+
+在项目根目录按离线渲染说明准备依赖，使用保留了各自光照数据的两份源码。第二次渲染使用当前 Beta 22 目录。脚本将两套画幅写入当前项目的 web/pairs/v22。
+
+```sh
+node tools/offline/reverence.mjs ../beta21 21
+node tools/offline/reverence.mjs . 22
+node tools/offline/reverence-sheet.mjs ./docs
+node --test tests/pose22.test.mjs tests/reverence22.test.mjs
+```
+
+近观短片采用带背光的高密度主尊模型，镜头从全身推近后转到侧面。运行 `node tools/offline/nave-film.mjs ../film` 可生成 12 秒无声短片，需要 FFmpeg 和 ffprobe，输出目录需为空。若只检查构图，可另用 `node tools/offline/nave-film.mjs ../frames preview`，需要 ImageMagick。
+
+## 大雄宝殿主尊的眉眼与口鼻 · Beta 21
+
+从[天台山景区的大雄宝殿介绍](https://www.ttsly.com.cn/scenicdetail.jspx?id=56)核对主尊身份、贴金铜胎和手印。参照[殿内正面照片](https://www.sohu.com/a/820762287_121948408)与[另一组仰视照片](https://loloto.pixnet.net/blog/posts/44597761)观察头身、眉骨和面部的明暗关系。照片的角度和分辨率不足以确定眼睑厚度、鼻翼进深、唇形或两颊细节，这些部分由本项目塑形推定。图中没有使用原照片纹理，也没有实物扫描、测绘或色彩标定。
+
+![左为 Beta 20，右为 Beta 21](shakyamuni-21.jpg)
+
+### 造型
+
+[主尊模型](../web/buddha.js)将眼睑和鼻唇做成与额头、面颊相连的曲面。眉弓接入鼻根，眼仁藏在下垂的上睑内，两侧眼角的色泽渐淡。鼻翼下方有一对斜向内收的凹窝。上下唇从唇珠向口角逐渐变薄，颧骨下方的隆起缓慢过渡到嘴角。保留轻微的左右起伏差异。侍立像继续使用上版的独立函数，主尊胸腹、盘膝和覆衣保持原状。
+
+眉、眼、鼻孔和口缝的颜色都随面部顶点变化。可切到素胎检查体积，再切到贴金检查眼神。在本地模型坐标中，取正面中央区域的深色和铜锈色独立顶点，条件为 |x| < 0.33，3.91 < y < 4.47，z > 0.38。漫游主尊从上版的 3,153 个降为 0。带背光的主尊近观模型共 728,926 个三角面。上述数值用于描述数字模型的结构。
+
+### 复核与重绘
+
+[网格检查](../tests/relief21.test.mjs)分别取漫游和近观两个精度的切面。[仰视测试](../tests/studies15.test.mjs)从倾斜的头部坐标系向两眼发射射线，依据命中三角形的顶点色判断眼仁是否可见，再核对上下睑相对深度。[朝向检查](../tests/closeup.test.mjs)把法向和高度换算到头部坐标，避免在世界坐标中误把眉弓当作上睑。原版独立眼片间距检查已改为检查面部前方是否还有多余的色片。
+
+下列命令在项目根目录运行。重绘对照图需要 ImageMagick 的 convert 命令。将旧版的源码和光照一同置于相邻的 beta20 目录。两版各用自身的几何和遮蔽数据，机位、灯光和图幅相同。顺序为正面、斜侧、仰观、眉眼、鼻唇和素胎，输出至 web/pairs/v21。
+
+```sh
+node --test tests/relief21.test.mjs tests/visage21.test.mjs tests/closeup.test.mjs tests/studies15.test.mjs
+node scripts/face-error.mjs
+node scripts/visage21.mjs ../beta20 20
+node scripts/visage21.mjs . 21
+```
+
+face-error.mjs 比较网格和生成它的数学曲面。采样误差只反映模型离散化误差，不能换算为对国清寺原像的还原度。
+
+## 大雄宝殿主尊的肩颈和胸腹
+
+[天台山景区](https://www.ttsly.com.cn/scenicdetail.jspx?id=56)的介绍用于核对明代铜佛、贴金及手印。[殿内照片一](https://loloto.pixnet.net/blog/posts/44597761)、[殿内照片二](https://www.sohu.com/a/820762287_121948408)用于观察颈部、胸前衣缘和从礼拜位置仰视的轮廓。另参照[明代鎏金铜释迦牟尼像](https://www.sothebys.com/en/auctions/ecatalogue/2014/fine-chinese-ceramics-works-of-art-hk0517/lot.3060.html)理解圆肩与袈裟关系。原作没有可用的正侧测量资料，胸腹进深、背面和侧面曲线由作者推定。照片仅供观察，所有对照图均由本项目网格渲染，尺寸只用于版本比较。
+
+[主尊模型](../web/buddha.js)把肩头放低，颈部塑出三道浅纹，胸前从锁骨往下过渡到饱满的小腹。内衣的弧边沿身体起伏，垂褶在手印上方收住。下颌两侧加宽，调整颊面、眉弓、上眼睑和唇角，保留垂目。检查时先看斜侧和正侧，再看仰观时脸颊和下颌处的阴影。
+
+### 网格复核
+
+下表使用漫游网格的局部坐标。截面半宽取面部顶点在指定高度上下 0.005 内的最大横坐标。胸腹表面取从 x = 0.20、z = 2 沿负 Z 方向与身体相交的第一个点，排除衣物。这里的数值不代表实物尺寸。
+
+| 检查项 | Beta 19 | Beta 20 |
+| --- | ---: | ---: |
+| 下颌与眼部截面半宽比（y = 4.160 / 4.557） | 80.9% | 85.5% |
+| 胸部表面 z，y = 3.23 | 0.5284 | 0.5602 |
+| 胸腹过渡 z，y = 2.92 | 0.4901 | 0.5907 |
+| 小腹表面 z，y = 2.57 | 0.5243 | 0.6451 |
+
+从仓库根目录运行以下命令。重绘旧版时将 Beta 19 的源码与原有光照文件解压到相邻的 beta19 目录。对照图按相同灯位、机位、尺度分别渲染，输出到 `web/pairs/v20/`。
+
+```sh
+node --test tests/torso20.test.mjs tests/presence20.test.mjs tests/face12.test.mjs tests/seated18.test.mjs
+node scripts/presence20.mjs ../beta19 19
+node scripts/presence20.mjs . 20
+```
+
+![主尊新旧对照](shakyamuni-20.jpg)
+
+## 盘膝、垂衣与承重
+
+从[天台山景区的大雄宝殿资料](https://www.ttsly.com.cn/scenicdetail.jspx?id=56)核对造像身份与材质，结合[国清寺殿内照片](https://k.sina.cn/article_1360535302_51181f0600100kpfh.html)、[明代铜坐佛的衣褶](https://www.sothebys.com/en/auctions/ecatalogue/2017/important-chinese-art-l17212/lot.67.html)、[山西观音堂彩塑](https://www.sohu.com/a/470291349_121123820)、[隆兴寺多闻天王](https://templetales.substack.com/p/duo-wen-tian-wang-longxing-temple)及[明铜镀金持国天王](https://www.beijing.gov.cn/renwen/pjsx/201801/t20180111_1874802.html)观察衣料、肩胯与足部的关系。参考图没有作为纹理或模型发布。五尊均为本项目的艺术建模，未对原像进行扫描、测绘或色彩标定。
+
+[主尊](../web/buddha.js)用一个连续的外衣曲面表现覆衣盘膝。左、右膝前的衣缘有各自的高度，交叠处的衣料沿小腿斜向转折，再垂向莲座。衣下未单独塑造隐藏的双足。袖口、肘部和肩头分别控制衣料抬起与回落。高清模式增加了衣缘金线和表面采样密度，漫游模式的铸件保留 16 位索引。
+
+[天王](../web/guardian-stance.js)在石台局部坐标系中摆姿。持国向琵琶一侧落胯，增长展开步幅，广目承重后回望宝珠，多闻收步扶伞。检查双靴的着地点、膝盖随脚尖的方向、腰胯与胸廓的水平偏移。以上是几何检查，未做动力学求解。
+
+### 复核
+
+- 运行 `node --test tests/drapery19.test.mjs tests/seated18.test.mjs tests/stance19.test.mjs tests/studio19.test.mjs tests/proportions-ui.test.mjs`。
+- 两版各 20 张图。三幅全身图复用 Beta 18 归档原件，局部图用各自的模型和烘焙数据。两版均按同一正交机位渲染，分辨率 720 × 1080。
+- 在项目根目录运行 `node scripts/guardians19.mjs ../beta18 18` 和 `node scripts/guardians19.mjs . 19`。前一条命令需要包含旧版 web 目录的 Beta 18 源码。渲染脚本使用 ImageMagick 的 convert。
+- 互动入口为 `proportions.html?angle=3#yunyin` 和 `bronze.html?work=king0&view=stance`。对照页按 Esc 退出放大，点「旋转近观」进入同一角度的立体视图。
+
+## 历史版本 · Beta 18
+
+## 立像与坐像的比例
+
+站姿参考[明铜镀金持国天王像](https://www.beijing.gov.cn/renwen/pjsx/201801/t20180111_1874802.html)，主尊参考[天台山景区大雄宝殿介绍](https://www.ttsly.com.cn/scenicdetail.jspx?id=56)及既有实景资料。数据仅描述本项目两版网格。未取得国清寺原像的实测尺寸或三维扫描。后山馆藏网格本次未改动。
+
+| 项目 | Beta 17 | Beta 18 |
+| --- | ---: | ---: |
+| 持国天王肩甲外宽占台面至冠顶高度 | 62.9% | 41.7% |
+| 持国天王甲裙最低点距台面，模型单位 | 0.498 | 0.750 |
+| 主尊袖宽与膝宽之比 | 78.5% | 67.4% |
+
+以局部正面为准，肩甲宽度仅取两侧肩甲表面顶点的横向跨度，排除飘带、手臂及持物。石台上表面在 0.235，冠顶在 3.608。主尊取不含背光和侍者的独立模型，以高度区间 [2.4, 2.6) 和 [1.1, 1.7) 的横向跨度计算袖膝比。不同姿态使用各自的指标。
+
+[站姿变换](../web/guardian-stance.js)按部件计算。腰封、裙甲、靴与胫甲分段过渡，手、琴弦和法器嵌饰保持一致的缩放和朝向。顺序为几何、站姿、法线、材质、遮蔽。立像坐标和近观目标使用同一组函数。运行 `node --test tests/guardians18.test.mjs tests/seated18.test.mjs tests/proportions-ui.test.mjs` 可复核。
+
+## 历史版本 · Beta 17
 
 ## 雨花殿新旧对照
 

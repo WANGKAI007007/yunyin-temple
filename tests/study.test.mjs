@@ -11,8 +11,8 @@ const root = new URL('../web/', import.meta.url);
 test('Framing covers both wrists, both shoulders, face and attendants without translating the viewer', () => {
   const marks = {
     detail: [
-      [0.58, 4.28, 0.1],
-      [0, 5.14, 0.23],
+      [0.635, 4.28, 0.13],
+      [0, 5.21, 0.25],
     ],
     hands: [
       [0.895, 2.084, 1.084],

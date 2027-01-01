@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { buddha } from '../web/buddha.js';
+import { buddha, headPoint, mainHeadPose } from '../web/buddha.js';
 import { modelFor } from '../web/ensemble.js';
-import { Raycaster, Vector3 } from '../web/three.module.js';
+import { Raycaster, Vector3, Triangle } from '../web/three.module.js';
 const read = (k) => readFile(new URL('../web/' + k, import.meta.url));
 
 test('All five comparisons have three distinct matched 920px WebP pairs', async () => {
@@ -21,25 +21,40 @@ test('All five comparisons have three distinct matched 920px WebP pairs', async 
   assert.equal(frames.size, 30);
 });
 
-test('Both inlaid pupils sit within the principal eyelids from below in the walk and studio', () => {
+test('The pupil is visible between both lids from below in the walk and studio', () => {
   for (const study of [false, true]) {
     const f = buddha({ study, backdrop: false });
     const mesh = (code) => f.children.find((m) => m.geometry.attributes.uv.getX(0) === code);
-    const s = Math.sin(0.257),
-      c = Math.cos(0.257);
-    // Project in the frame of the inclined head, along the axis normal
-    // to the eyes. The eye pigment and skin belong to separate batches.
+    const skin = mesh(2),
+      { position, color } = skin.geometry.attributes;
+    const s = Math.sin(mainHeadPose.tilt),
+      c = Math.cos(mainHeadPose.tilt);
+    // Project through the inclined head. Interpolate the actual vertex
+    // pigment on the visible surface between the upper and lower lids.
     for (const dir of [-1, 1]) {
-      const level = 4.554;
-      const drop = 0.028 * ((4.59 - level) / 0.592) ** 2 * (3 - 2 * ((4.59 - level) / 0.592));
-      const y = 4.112 + c * (level - 4.18) * 0.912 - s * 1.3 - drop;
-      const z = 0.037 + s * (level - 4.18) * 0.912 + c * 1.3 - 0.08 * drop;
-      const ray = new Raycaster(new Vector3(dir * 0.827 * 0.228, y, z), new Vector3(0, s, -c));
-      const [pupil] = ray.intersectObject(mesh(5)),
-        [skin] = ray.intersectObject(mesh(2));
-      assert.ok(pupil && skin);
-      const gap = skin.distance - pupil.distance;
-      assert.ok(gap > 0 && gap < 0.008, 'Pigment offset ' + gap);
+      function sample(level) {
+        const origin = headPoint(dir * 0.237, level, 0.012 + 1.3 / mainHeadPose.depth);
+        const ray = new Raycaster(new Vector3(...origin), new Vector3(0, s, -c));
+        const [hit] = ray.intersectObject(skin);
+        assert.ok(hit);
+        for (const key of [3, 5])
+          assert.ok(
+            ray.intersectObject(mesh(key)).every((p) => p.distance > hit.distance),
+            'detached eye pigment'
+          );
+        const { a, b, c: i } = hit.face;
+        const v = (index) => new Vector3().fromBufferAttribute(position, index);
+        const w = Triangle.getBarycoord(hit.point, v(a), v(b), v(i), new Vector3());
+        return {
+          depth: hit.distance,
+          red: w.x * color.getX(a) + w.y * color.getX(b) + w.z * color.getX(i),
+        };
+      }
+      const lower = sample(4.524),
+        pupil = sample(4.554),
+        upper = sample(4.581);
+      assert.ok(upper.red > 0.32 && lower.red > 0.32 && pupil.red < 0.02, 'iris contrast');
+      assert.ok(upper.depth < pupil.depth && lower.depth < pupil.depth, 'recessed under both eyelids');
     }
   }
 });

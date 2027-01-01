@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 // Bundle the offline study. A host URL only supplies links back to
 // the full temple, which is separate from this self-contained viewer.
-const [output, host = 'http://127.0.0.1:8080/', start = ''] = process.argv.slice(2);
+const [output, host = 'http://127.0.0.1:8080/', start = 'yunyin'] = process.argv.slice(2);
 if (!output || !output.endsWith('.html')) throw Error('Choose a new .html output path');
 const url = new URL(host);
 if (!['https:', 'http:'].includes(url.protocol)) throw Error('Expected http(s) site');

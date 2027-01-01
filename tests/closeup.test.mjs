@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { closeupPose } from '../web/closeup.js';
 import { stations, worship } from '../web/precinct.js';
 import { leafField, surfaceField } from '../web/surfaces.js';
-import { buddha } from '../web/buddha.js';
+import { buddha, mainHeadPose } from '../web/buddha.js';
 import { extension } from '../scripts/route-plan.mjs';
 import { validateLocale } from '../web/content.js';
 
@@ -58,7 +58,9 @@ test('Main sculpture fits the pre-existing altar and left/right upper lids face 
   const statue = buddha();
   let size = 0,
     finishes = new Set(),
-    lids = [0, 0];
+    lids = [[], []];
+  const c = Math.cos(mainHeadPose.tilt),
+    s = Math.sin(mainHeadPose.tilt);
   for (const part of statue.children) {
     const g = part.geometry,
       { position: p, normal: n, uv } = g.attributes;
@@ -75,21 +77,38 @@ test('Main sculpture fits the pre-existing altar and left/right upper lids face 
         y = p.getY(i),
         z = p.getZ(i);
       assert.ok(y > -0.01 && y < 6.39 && Math.abs(x) < 2.62);
+      // Evaluate elevation and normal in the inclined face frame. A fixed
+      // world-Y band cuts the brows when the sculpture bows toward the hall.
+      const level =
+        4.18 + ((y - mainHeadPose.pivotY) * c + (z - mainHeadPose.pivotZ) * s) / mainHeadPose.height;
       if (
         uv.getX(i) === 2 &&
-        z > 0.57 &&
-        y > 4.395 &&
-        y < 4.475 &&
-        Math.abs(x) > 0.13 &&
-        Math.abs(x) < 0.32 &&
-        n.getZ(i) > 0.6
-      )
-        lids[Number(x > 0)]++;
+        z > 0.45 &&
+        level > 4.567 &&
+        level < 4.615 &&
+        Math.abs(x) / mainHeadPose.width > 0.157 &&
+        Math.abs(x) / mainHeadPose.width < 0.342
+      ) {
+        const facing = c * n.getZ(i) - s * n.getY(i);
+        assert.ok(facing > 0.5, 'inverted upper lid');
+        lids[Number(x > 0)].push(facing);
+      }
     }
   }
   assert.ok(size > 80000 && size < 188000);
   assert.equal(finishes.size, 5);
-  assert.ok(lids[0] > 50 && Math.abs(lids[0] - lids[1]) <= 3, JSON.stringify(lids));
+  // A hard threshold can count a whole arc on one side only as the
+  // hand-shaped lids turn. Compare the entire normal distribution as
+  // well as the density of samples and the strongly forward-facing area.
+  for (const lid of lids) {
+    assert.ok(lid.filter((f) => f > 0.6).length > 130);
+    lid.sort((a, b) => a - b);
+  }
+  assert.equal(lids[0].length, lids[1].length);
+  const differences = lids[0].map((f, i) => Math.abs(f - lids[1][i]));
+  assert.ok(Math.max(...differences) < 0.035, 'local variation ' + Math.max(...differences));
+  const mean = differences.reduce((a, b) => a + b, 0) / differences.length;
+  assert.ok(mean < 0.01, 'upper-lid asymmetry ' + mean);
 });
 test('New translations are optional and validated as text', async () => {
   for (const tag of ['zh-Hans', 'zh-Hant', 'en', 'ja', 'th']) {

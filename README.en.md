@@ -2,11 +2,41 @@
 
 [简体中文](README.md) · [Contributing](CONTRIBUTING.md) · [First tasks](docs/START_HERE.md) · [Releases](docs/MAINTAINERS.md)
 
-**2.0.0-beta.17** opens in the Quiet Hall. Choose **Explore** to cross the stone bridge at the east gate. Turn right into the first court. Five halls lead to a hillside path, a sutra library and a retreat.
+**2.0.0-beta.22** opens in the Quiet Hall. Choose **Explore** to cross the stone bridge at the east gate. Turn right into the first court. Five halls lead to a hillside path, a sutra library and a retreat.
+
+## Looking up from the hall · Beta 22
+
+Start the local server and [look up from the cushion](http://127.0.0.1:8080/reverence.html?lang=en&angle=2). Drag the divider across the eyes. Step back to the [doorway](http://127.0.0.1:8080/reverence.html?lang=en&angle=0&mode=pair) to compare the breadth of the face, shoulders and folded knees. Visit the hall to explore the four viewing positions in WebGL. The panorama fallback uses a fixed camera origin.
+
+![From the cushion, Beta 21 on the left and Beta 22 on the right](docs/shakyamuni-22.jpg)
+
+See the [sculpture notes](docs/SCULPTURE.md) for references, framing and limitations.
+
+## Facial studies · Beta 21
+
+Start the local server and open the [side-by-side comparison](http://127.0.0.1:8080/visage.html?lang=en&angle=0&mode=pair). Beta 20 is on the left. Beta 21 is on the right. Drag the divider across the [eyes](http://127.0.0.1:8080/visage.html?lang=en&angle=3) and [mouth](http://127.0.0.1:8080/visage.html?lang=en&angle=4), or use the [clay view](http://127.0.0.1:8080/visage.html?lang=en&angle=5) to inspect how the cheeks turn into the jaw. Open the 3D viewer from any comparison to turn the new figure.
+
+![Shakyamuni in matched frontal views, Beta 20 on the left and Beta 21 on the right](docs/shakyamuni-21.jpg)
+
+See the [sculpture notes](docs/SCULPTURE.md) for photographic references, artistic decisions and geometry checks.
+
+## Shakyamuni in the main hall · Beta 20
+
+Start the local server and open the [three-quarter view](http://127.0.0.1:8080/presence.html?lang=en&angle=1). Follow the robe from the shoulders to the folds gathered above the hands. Switch to the [low angle](http://127.0.0.1:8080/presence.html?lang=en&angle=3) or [face](http://127.0.0.1:8080/presence.html?lang=en&angle=4) to compare the lowered lids, cheeks and jaw. Select 2× and drag either panel to move both, or open the 3D view to rotate the new sculpture.
+
+![Shakyamuni from a matching low viewpoint, Beta 19 on the left and Beta 20 on the right](docs/shakyamuni-20.jpg)
+
+The proportions are an artistic interpretation based on photographs. See the [model notes](docs/SCULPTURE.md) for references and reproducible checks.
+
+## Drapery and stance · Beta 19
+
+Start with [the seated figure's lap](http://127.0.0.1:8080/proportions.html?lang=en&angle=3#yunyin) or [the sword guardian's stride](http://127.0.0.1:8080/proportions.html?lang=en&angle=1#king1). Select 2× and drag either panel to move both. Open the 3D view to turn the sculpture. The [previous comparison](http://127.0.0.1:8080/proportions18.html?lang=en) is still available.
+
+Start the local server and open the [guardians](http://127.0.0.1:8080/proportions.html?lang=en#king0) or [seated Shakyamuni](http://127.0.0.1:8080/proportions.html?lang=en#yunyin). Each pair has the same orthographic camera and scale. Move the horizontal guide between shoulders and knees, check the profile, then open the [interactive sculpture](http://127.0.0.1:8080/bronze.html?work=king0&view=full&lang=en).
 
 ## Four Heavenly Kings · Yuhua Hall
 
-![The four guardian sculptures as rendered by the temple viewer](docs/guardians-17.jpg)
+![The four guardian sculptures as rendered by the temple viewer](docs/guardians-19.jpg)
 
 **Try it locally.** Run `npm start` with Node.js 22.13 or later from the directory containing `package.json` before following the local links below. Windows users can also double-click `start.cmd`.
 
