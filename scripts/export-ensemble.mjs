@@ -54,7 +54,7 @@ for (const work of gallery.filter((w) => w.hall)) {
 const write = (name, text) => writeFile(join(dest, name), text, { flag: 'wx' });
 await write(
   'README.md',
-  '# 云隐寺 · 诸殿造像 Beta 17\n\n每件 GLB 可单独导入 Blender 或其他支持顶点色的 glTF 2.0 查看器。主尊含莲座与背光，两尊侍立像各自以底座居中。外部光照与网页中的效果会有差异。造像为艺术表现，尺寸与磨损位置均未现场测量。后山禅院的不空成就佛沿用公开扫描。网页保留原始索引，GLB 导出时合并了 1 个完全重叠的三角面，全部顶点位置保持不变。出处和许可见 CREDITS 与 LICENSE。\n\n| 文件 | 造像 | Name | 三角面 |\n|---|---|---|---:|\n' +
+  '# 云隐寺 · 诸殿造像 Beta 18\n\n每件 GLB 可单独导入 Blender 或其他支持顶点色的 glTF 2.0 查看器。主尊含莲座与背光，两尊侍立像各自以底座居中。外部光照与网页中的效果会有差异。造像为艺术表现，尺寸与磨损位置均未现场测量。后山禅院的不空成就佛沿用公开扫描。网页保留原始索引，GLB 导出时合并了 1 个完全重叠的三角面，全部顶点位置保持不变。出处和许可见 CREDITS 与 LICENSE。\n\n| 文件 | 造像 | Name | 三角面 |\n|---|---|---|---:|\n' +
     manifest.map((row) => '| ' + row.join(' | ') + ' |').join('\n') +
     '\n'
 );
