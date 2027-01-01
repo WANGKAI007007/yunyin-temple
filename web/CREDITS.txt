@@ -1,0 +1,37 @@
+Yunyin Temple · Quiet Hall / 云隐寺 · 静心堂
+
+Sculpture · Chinese Amoghasiddhi Buddha, 1403–1424 CE
+Minneapolis Institute of Art, CC0 1.0
+https://sketchfab.com/3d-models/chinese-amoghasiddhi-buddha-1403-1424-ce-33699be99fd64375bf0371c0e0c12f70
+https://creativecommons.org/publicdomain/zero/1.0/
+Source mesh processed by ChenJiangxi / sansatemple, MIT (LICENSE-sansa.txt)
+https://github.com/ChenJiangxi/sansatemple/tree/944fd8f848f72248446402aefc1f58f116fe41ae
+Compressed scan converted, occlusion baked, normals and gold shading recreated here.
+The gold finish is a visual interpretation.
+The Quiet Hall and Cloud Hall backgrounds (hall.webp and dawn.webp) were AI-generated.
+The bowing figure is animated by original Yunyin Temple code in devotee.js.
+The seated figure (meditator.webp) is an original programmatic rendering.
+
+Calligraphy and timed practice adapted from Kongshan, MIT (LICENSE-kongshan.txt)
+https://github.com/haoyangyuying/kongshan/tree/d27c082ef501a1c23e3d39e6b643f51f7f96cdb5
+Heart Sutra in simplified Chinese based on Kongshan's transcription of Xuanzang's text.
+No added audio recordings. Original effects are synthesized in the browser.
+
+Three.js and the subset font retain their own notices in LICENSE-three.txt and LICENSE-font.txt.
+Original code and content by Yunyin Temple contributors (LICENSE.txt).
+
+Beta 3 sounds · Bell, temple drum and rain were generated with OpenAI Sound for this project, then edited for timing, gain, pitch and looping. They are illustrative effects, not field recordings of a religious service. No music is included.
+
+The hillside retreat also uses the Amoghasiddhi mesh credited above.
+New figures, architecture, map and offering effects were created for Yunyin.
+Plaques · Noto Serif CJK SC Bold, subset for the new signs
+© 2017–2024 Adobe, SIL Open Font License 1.1 (LICENSE-plaques.txt)
+https://github.com/notofonts/noto-cjk
+
+Sculpture study · Cleveland Museum of Art, CC0 1.0
+https://www.clevelandart.org/open-access
+https://creativecommons.org/publicdomain/zero/1.0/
+Seated Buddha (sculpture) · 1973.85.a · https://www.clevelandart.org/art/1973.85.a
+Shakyamuni · 1986.7 · https://www.clevelandart.org/art/1986.7
+Stele with Shakyamuni and Maitreya · 1993.108 · https://www.clevelandart.org/art/1993.108
+studio/*.bin: geometry from the museum's mobile GLBs. Coordinates normalized, duplicate seam vertices merged, zero-area triangles removed, normals reconstructed. Preview images use simulated gilded and clay finishes. The original Yunyin figure is a separate procedural sculpture.

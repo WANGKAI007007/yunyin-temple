@@ -1,0 +1,394 @@
+#places {
+  gap: 0;
+  padding: 4px 7px;
+  background: linear-gradient(#281f17cf, #191410eb);
+  border-color: #ffdfa970;
+  border-radius: 21px;
+  width: min(404px, calc(100vw - 32px));
+}
+#places button {
+  width: auto;
+  flex: 1 1 26%;
+  min-height: 61px;
+  font-size: 14px;
+  letter-spacing: 1px;
+  gap: 3px;
+}
+#places button svg {
+  height: 24px;
+  width: 24px;
+}
+#places button#map-open {
+  flex: 1 1 48%;
+  min-width: 0;
+  background: linear-gradient(160deg, #8c672f77, #99734419);
+  border: 1px solid #e9be7e7a;
+  gap: 4px;
+}
+#map-open small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #ecd4a3;
+  font: 13px/1.2 var(--serif);
+}
+#places #map-open svg {
+  height: 16px;
+  width: 16px;
+}
+#station {
+  font: 17px/1.12 var(--serif);
+  color: #fff1c9;
+  letter-spacing: 0.08em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#trail-prev svg {
+  scale: -1 1;
+}
+#atlas {
+  padding: 0;
+  width: min(480px, calc(100% - 24px));
+  max-width: 100vw;
+  max-height: 96dvh;
+  border: 1px solid #eac89599;
+  border-radius: 23px;
+  overflow: auto;
+  color: #fbe7c0;
+  background: #211b16;
+  box-shadow: 0 22px 70px #0c090883;
+  font-family: var(--serif);
+}
+#atlas::backdrop {
+  background: #12110eb0;
+  backdrop-filter: blur(5px);
+}
+.atlas-top,
+.atlas-actions,
+.atlas-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.atlas-top {
+  padding: 10px 16px 8px 21px;
+}
+#map-name {
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  margin: 0;
+}
+#atlas-close {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #e2bb7919;
+}
+#atlas-close svg {
+  width: 19px;
+}
+#grounds {
+  isolation: isolate;
+  position: relative;
+  height: clamp(406px, 59dvh, 560px);
+  margin: 0 12px;
+  overflow: hidden;
+  border-radius: 13px;
+  background: radial-gradient(ellipse at 43% 41%, #fff7e7 0%, #f4e9d2 55%, #d5bb90 100%);
+  box-shadow: inset 0 1px 20px #653c1728;
+}
+#grounds > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: none;
+}
+#grounds button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: #f7eedbcc;
+  border: 1px solid #80664266;
+  color: #483526;
+  box-shadow: 0 2px 3px #5d3a191a;
+  width: 29.5%;
+  max-width: 122px;
+  height: 9.2%;
+  min-height: 35px;
+  border-radius: 9px;
+  font-size: 15px;
+  line-height: 1.1;
+  gap: 4px;
+}
+#grounds button svg {
+  width: 21px;
+  height: 22px;
+  flex: none;
+  stroke-width: 1.9;
+  color: #926528;
+}
+#grounds button[aria-current='true'] {
+  border-color: #a23320;
+  color: #8f2313;
+}
+#grounds button[aria-current='true']:after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 8px;
+  height: 8px;
+  background: #b23825;
+  box-shadow: 0 0 0 2px #fef6e2;
+  border-radius: 50%;
+}
+#grounds button[aria-pressed='true'],
+#grounds button:hover {
+  background: #784127;
+  color: #fff6da;
+}
+#grounds button[aria-pressed='true'] svg,
+#grounds button:hover svg {
+  color: #ffdfa0;
+}
+#grounds button:focus-visible {
+  outline: 2px solid #963424;
+  outline-offset: 1px;
+}
+#trail-label {
+  color: #dec9a4;
+  font: 14px/1.5 var(--serif);
+  margin: 9px 17px;
+}
+.atlas-title {
+  justify-content: flex-start;
+  margin: 10px 17px;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+#target-name {
+  font-size: 19px;
+}
+#target-text {
+  font-size: 14px;
+  color: #e7d0ab;
+}
+.atlas-actions {
+  padding: 0 14px 15px;
+}
+.atlas-actions button {
+  flex: 1;
+  padding: 9px 3px;
+  border: 1px solid #dfbc7d8e;
+  border-radius: 22px;
+  font-size: 16px;
+  min-height: 43px;
+}
+.atlas-actions button:last-child {
+  background: linear-gradient(#ffe1a3, #e9be76);
+  color: #422a14;
+}
+:is(html[lang='en'], html[lang='th']) #station {
+  font: 15px/1.12 system-ui;
+  letter-spacing: 0;
+  white-space: normal;
+}
+:is(html[lang='en'], html[lang='th']) #grounds button {
+  font: 14px/1.1 system-ui;
+}
+:is(html[lang='en'], html[lang='th']) #grounds button svg {
+  display: none;
+}
+@media (max-width: 760px) {
+  #places {
+    width: min(385px, calc(100vw - 22px));
+  }
+  #places button,
+  #places button#map-open {
+    min-height: 56px;
+  }
+  #places button {
+    font-size: 14px;
+  }
+  #verb {
+    font-size: 14px;
+  }
+}
+@media (max-width: 390px) {
+  #grounds button {
+    font-size: 14px;
+    gap: 1px;
+  }
+  #grounds button svg {
+    width: 17px;
+  }
+}
+@media (max-width: 350px) {
+  #grounds button svg {
+    display: none;
+  }
+}
+@media (max-height: 645px) {
+  #grounds {
+    height: 392px;
+  }
+  #trail-label {
+    display: none;
+  }
+  .atlas-top {
+    padding: 2px 12px;
+  }
+  .atlas-title {
+    margin: 6px 14px;
+  }
+  .atlas-actions {
+    padding-bottom: 9px;
+  }
+}
+@media (max-height: 540px) {
+  #places {
+    width: min(318px, calc(100vw - 235px));
+  }
+  #places button,
+  #places button#map-open {
+    min-height: 50px;
+  }
+  #places button {
+    font-size: 13px;
+  }
+  #atlas .atlas-actions {
+    position: sticky;
+    bottom: 0;
+    background: #211b16;
+    padding: 8px 12px;
+  }
+}
+@media (max-height: 540px) and (max-width: 550px) {
+  #places {
+    width: calc(100vw - 24px);
+  }
+}
+
+#action[hidden] {
+  display: none !important;
+}
+#grounds button.visited:before {
+  content: '✓';
+  position: absolute;
+  top: -4px;
+  left: -3px;
+  background: #3a6250;
+  color: #fff8de;
+  border-radius: 50%;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  font: 12px/1 sans-serif;
+  box-shadow: 0 0 0 1px #fff5d9;
+}
+@media (max-width: 380px) {
+  .atlas-title {
+    flex-wrap: wrap;
+    gap: 4px 9px;
+  }
+  #target-text {
+    font-size: 14px;
+  }
+}
+
+/* Keep the canvas interactive while removing the dark control scrims. */
+body.observing :is(header, #quiet-open, #pad, #action, #places, #weather, #hint, #veil) {
+  display: none !important;
+}
+body.observing #walk {
+  outline: 0;
+}
+#observe {
+  color: var(--cream);
+  border: 1px solid #e0c78780;
+  border-radius: 25px;
+  margin: 15px auto 0;
+  width: 100%;
+  padding: 9px 16px;
+  min-height: 44px;
+  font: 16px/1.35 var(--serif);
+  background: #9c6f3826;
+}
+#observe:hover {
+  background: #9c6f3866;
+}
+#observe + #resume {
+  margin-top: 10px;
+}
+
+/* Keep the line of sight to the face and mudra clear in the main hall. */
+#study {
+  position: fixed;
+  z-index: 4;
+  left: 50%;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  max-width: calc(100vw - 20px);
+  border: 1px solid #deb56e73;
+  border-radius: 30px;
+  background: #1b110ce8;
+  box-shadow: 0 5px 25px #0f080644;
+  padding: 2px 4px;
+  touch-action: manipulation;
+}
+#study button {
+  height: 44px;
+  min-width: 44px;
+  flex: 1 1 auto;
+  padding: 0 clamp(8px, 3.4vw, 24px);
+  border-radius: 24px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  color: var(--cream);
+  font: 16px var(--serif);
+  white-space: nowrap;
+}
+#study button:last-child { padding: 0; margin-left: 2px; }
+#study svg { width: 19px; height: 19px; }
+#study button:hover { background: #ffd99d24; }
+#study [aria-pressed='true'], #study [aria-pressed='true']:hover {
+  color: #361809;
+  background: #efd19b;
+}
+html:is([lang='th'],[lang='en']) #study button {
+  font: 14px system-ui, sans-serif;
+  padding: 0 clamp(4px, 2.5vw, 20px);
+}
+@media (max-width: 380px) {
+  #study button { font-size: 15px; padding: 0 9px; }
+  html:is([lang='th'],[lang='en']) #study button { padding: 0 5px; font-size: 13px; }
+}
+@media (max-height: 490px) {
+  #study { bottom: max(4px, env(safe-area-inset-bottom)); }
+  body.observing #tip { top: 6px; }
+}
+
+#studio-link {
+  display: grid;
+  place-content: center;
+  color: #ffdda4;
+  font: 600 14px system-ui, sans-serif;
+  text-decoration: none;
+  padding: 0 9px;
+  min-width: 34px;
+  height: 44px;
+  border-radius: 24px;
+}
+#studio-link:hover { background: #ffd99d24; }
+@media (max-width: 440px) {
+  #study button[data-view] { padding: 0 6px; font-size: 14px; }
+  html:is([lang='th'],[lang='en']) #study button[data-view] { font-size: 12px; padding: 0 4px; }
+  #studio-link { padding: 0 5px; }
+}
+#study button[hidden] { display:none; } #studio-link { white-space:nowrap; }

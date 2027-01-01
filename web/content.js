@@ -14,9 +14,13 @@ function ensure(ok, message) {
 }
 
 function fields(value, names, context) {
-  ensure(value && typeof value === 'object' && !Array.isArray(value), context + ' must be an object');
+  ensure(
+    value && typeof value === 'object' && !Array.isArray(value),
+    context + ' must be an object'
+  );
   for (const name of names) ensure(Object.hasOwn(value, name), context + ' missing ' + name);
-  for (const key of Object.keys(value)) ensure(names.includes(key), context + ' unknown field ' + key);
+  for (const key of Object.keys(value))
+    ensure(names.includes(key), context + ' unknown field ' + key);
 }
 
 export function validateTags(tags) {
@@ -48,7 +52,22 @@ export function validateLocale(locale, tag) {
     ['tour', tourFields],
     ['ritual', ritualFields],
   ]) {
-    fields(locale[section], keys, tag + '.' + section);
+    // Optional so community translations made before the viewing mode
+    // still load. New locale files can opt into these extra lines.
+    const extras =
+      section === 'tour'
+        ? [
+            'observe',
+            'restoreUI',
+            'closeup',
+            'studyFace',
+            'studyHands',
+            'studyRobe',
+            'studyGroup',
+          ].filter((k) => Object.hasOwn(locale.tour, k))
+        : [];
+    fields(locale[section], [...keys, ...extras], tag + '.' + section);
+    for (const key of extras) plain(locale.tour[key], tag + '.tour.' + key);
     for (const key of keys) {
       if (key !== 'wishes') plain(locale[section][key], [tag, section, key].join('.'));
     }
@@ -69,7 +88,8 @@ export function validateSettings(settings, tags) {
     ['defaultLocale', 'showSimulatedCheckout', 'initialOfferings', 'demoAmounts', 'bowCount'],
     'settings'
   );
-  const { defaultLocale, showSimulatedCheckout, initialOfferings, demoAmounts, bowCount } = settings;
+  const { defaultLocale, showSimulatedCheckout, initialOfferings, demoAmounts, bowCount } =
+    settings;
   ensure(tags.includes(defaultLocale), 'Register the default language first');
   ensure(typeof showSimulatedCheckout === 'boolean', 'showSimulatedCheckout must be true or false');
   ensure(
@@ -91,7 +111,9 @@ export function selection(settings) {
 
 export function plan(settings, selected) {
   ensure(
-    Array.isArray(selected) && selected.length === 3 && selected.every((v) => typeof v === 'boolean'),
+    Array.isArray(selected) &&
+      selected.length === 3 &&
+      selected.every((v) => typeof v === 'boolean'),
     'Invalid choices'
   );
   const steps = offerings.flatMap((_, i) => (selected[i] ? [i] : []));

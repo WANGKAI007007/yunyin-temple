@@ -1,0 +1,848 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#15110e" />
+    <title>四大天王 · 云隐寺</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --gold: #ebc592;
+        --rule: #d6ae752d;
+        --ink: #f4e6cf;
+      }
+      body {
+        margin: 0;
+        background: #14100d radial-gradient(ellipse at 28% 40%, #2a2118, transparent 70%) fixed;
+        font:
+          16px/1.6 'Noto Serif SC',
+          'Songti SC',
+          STSong,
+          serif;
+        color: var(--ink);
+        min-height: 100dvh;
+      }
+      header,
+      main,
+      footer {
+        width: min(1210px, 92vw);
+        margin: auto;
+      }
+      header,
+      nav,
+      .brand,
+      .heading,
+      .steps,
+      .actions,
+      .modes,
+      .views,
+      #other {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .heading {
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        height: 76px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .brand {
+        gap: 13px;
+        font-size: 21px;
+        letter-spacing: 0.14em;
+      }
+      .seal {
+        display: grid;
+        place-items: center;
+        line-height: 1.08;
+        width: 31px;
+        height: 39px;
+        border: 3px double #c57e52;
+        background: #823d2c;
+        color: #fee6bc;
+        border-radius: 5px;
+        font-size: 14px;
+        letter-spacing: 0;
+      }
+      button,
+      a {
+        font: inherit;
+        color: var(--gold);
+        text-decoration: none;
+        cursor: pointer;
+      }
+      button {
+        padding: 0;
+        background: none;
+        border: 0;
+        min-height: 43px;
+      }
+      a:hover,
+      button:hover {
+        color: #fff6e0;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      #frame:focus-within {
+        outline: 2px solid #fbd399;
+        outline-offset: 3px;
+      }
+      nav {
+        gap: 22px;
+        font-size: 15px;
+      }
+      #lang {
+        font: 14px system-ui;
+      }
+      main {
+        display: grid;
+        grid-template-columns: minmax(0, 1.22fr) minmax(360px, 1fr);
+        gap: clamp(30px, 4.5vw, 76px);
+        padding: clamp(20px, 4.8vh, 68px) 0;
+        align-items: center;
+      }
+      figure {
+        width: 100%;
+        margin: 0;
+        max-width: max(420px, calc(100svh - 222px));
+        justify-self: center;
+      }
+      #frame {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        aspect-ratio: 1;
+        border: 1px solid #70553b;
+        border-radius: 6px;
+        background: #1a110c;
+        box-shadow: 0 18px 50px #0003;
+      }
+      #frame img {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        inset: 0;
+        pointer-events: none;
+      }
+      #older {
+        clip-path: inset(0 calc(100% - var(--div)) 0 0);
+      }
+      #handle {
+        position: absolute;
+        top: 0;
+        left: var(--div);
+        width: 1px;
+        height: 100%;
+        background: #ffeac4;
+        box-shadow: 0 0 4px #381d0b90;
+        pointer-events: none;
+      }
+      #handle::before {
+        content: '';
+        position: absolute;
+        top: 76%;
+        width: 39px;
+        height: 39px;
+        border-radius: 50%;
+        transform: translate(-50%, -50%);
+        background: #2d2016eb;
+        border: 1px solid #f6d7ac;
+      }
+      #handle::after {
+        content: '';
+        position: absolute;
+        top: 76%;
+        height: 14px;
+        width: 4px;
+        transform: translate(-50%, -50%);
+        border-inline: 1.5px solid #f5d6a8;
+      }
+      #wipe {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: ew-resize;
+        touch-action: pan-y;
+      }
+      #message {
+        position: absolute;
+        inset: 0;
+        place-items: center;
+        color: var(--gold);
+        background: #19110d;
+        font-size: 15px;
+      }
+      #message:not([hidden]) {
+        display: grid;
+      }
+      .modes {
+        justify-content: space-between;
+        margin-top: 12px;
+        font: 14px system-ui;
+        border: 1px solid var(--rule);
+        border-radius: 5px;
+        overflow: hidden;
+        background: #0f0b0861;
+      }
+      .modes button {
+        flex: 1;
+        color: #cfb89b;
+      }
+      .modes button:first-child {
+        border-right: 1px solid var(--rule);
+      }
+      .modes button:last-child {
+        border-left: 1px solid var(--rule);
+      }
+      .modes button[aria-pressed='true'] {
+        background: #d3ac7d20;
+        color: #ffdfad;
+      }
+      .modes button:hover {
+        background: #d3ac7d17;
+        color: white;
+      }
+      .modes button:focus-visible {
+        outline-offset: -3px;
+      }
+      section {
+        min-width: 0;
+      }
+      #where {
+        color: #d5af7b;
+        font: 14px system-ui;
+        letter-spacing: 0.1em;
+      }
+      .steps {
+        gap: 18px;
+        font-size: 14px;
+      }
+      h1 {
+        font-weight: 400;
+        font-size: clamp(30px, 3.09vw, 45px);
+        line-height: 1.38;
+        margin: 6px 0 17px;
+        letter-spacing: 0.06em;
+      }
+      .views {
+        gap: 28px;
+        border-bottom: 1px solid var(--rule);
+      }
+      .views button {
+        min-width: 50px;
+        letter-spacing: 0.1em;
+        color: #cdb89d;
+        border-bottom: 2px solid transparent;
+      }
+      .views button[aria-pressed='true'] {
+        border-color: var(--gold);
+        color: #ffdcaa;
+      }
+      #desc {
+        font-size: 17px;
+        line-height: 1.7;
+        color: #dbc8b0;
+        min-height: 3.4em;
+        margin: 18px 0 12px;
+        text-wrap: pretty;
+      }
+      .actions {
+        gap: clamp(14px, 2.3vw, 28px);
+        flex-wrap: wrap;
+      }
+      .actions a {
+        display: grid;
+        place-items: center;
+        min-height: 44px;
+      }
+      #still {
+        border-radius: 24px;
+        padding: 6px 23px;
+        background: var(--gold);
+        color: #2f1e0f;
+      }
+      #still:hover {
+        background: #ffe0b0;
+      }
+      #grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: clamp(8px, 1.1vw, 16px);
+        border-top: 1px solid var(--rule);
+        padding-top: 28px;
+        margin-top: 28px;
+      }
+      #grid button {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        place-items: center;
+        gap: 7px;
+        font-size: 14px;
+        color: #ceb69a;
+      }
+      #grid img {
+        width: 100%;
+        min-width: 0;
+        aspect-ratio: 1;
+        object-fit: cover;
+        border-radius: 5px;
+        opacity: 0.78;
+      }
+      #grid button[aria-pressed='true'] img {
+        outline: 1.5px solid var(--gold);
+        outline-offset: 3px;
+        opacity: 1;
+      }
+      #grid button:hover img {
+        opacity: 1;
+      }
+      #grid button[aria-pressed='true'] {
+        color: #ffdfa8;
+      }
+      footer {
+        color: #bda88c;
+        border-top: 1px solid var(--rule);
+        font: 13px/1.8 system-ui;
+        padding: 14px 0 max(24px, env(safe-area-inset-bottom));
+      }
+      #other {
+        margin-top: 6px;
+        flex-wrap: wrap;
+        gap: 0 20px;
+        font-size: 14px;
+      }
+      #other a {
+        padding: 7px 0;
+      }
+      :lang(en) .brand,
+      :lang(en) h1,
+      :lang(en) .views button {
+        letter-spacing: 0;
+      }
+      :lang(en) #where {
+        letter-spacing: 0.03em;
+      }
+      @media (max-width: 800px) {
+        header {
+          height: 57px;
+        }
+        .brand {
+          font-size: 17px;
+          gap: 8px;
+        }
+        .seal {
+          width: 26px;
+          height: 34px;
+          font-size: 12px;
+        }
+        nav {
+          font-size: 14px;
+          gap: 15px;
+        }
+        main,
+        footer {
+          width: min(92vw, 540px);
+        }
+        main {
+          grid-template-columns: minmax(0, 1fr);
+          padding: 14px 0 20px;
+          gap: 8px;
+        }
+        figure {
+          max-width: none;
+        }
+        .modes {
+          margin-top: 8px;
+          font-size: 13px;
+        }
+        .modes button {
+          min-height: 40px;
+        }
+        h1 {
+          margin: 0 0 5px;
+          font-size: 26px;
+        }
+        #where {
+          font-size: 13px;
+          letter-spacing: 0.07em;
+        }
+        .views {
+          gap: 21px;
+        }
+        #desc {
+          font-size: 15px;
+          min-height: 0;
+          margin: 10px 0;
+        }
+        #grid {
+          margin-top: 17px;
+          padding-top: 18px;
+          gap: 10px;
+        }
+        .actions {
+          gap: 20px;
+          font-size: 15px;
+        }
+        #still {
+          padding: 6px 20px;
+        }
+        #other {
+          gap: 0 15px;
+        }
+      }
+      @media (max-width: 365px) {
+        .brand {
+          letter-spacing: 0.04em;
+        }
+        .actions,
+        .steps {
+          gap: 12px;
+        }
+        .views {
+          gap: 15px;
+        }
+        #grid button {
+          font-size: 13px;
+        }
+        #where {
+          letter-spacing: 0;
+        }
+      }
+      @media (min-width: 660px) and (max-height: 500px) {
+        header {
+          height: 48px;
+        }
+        main {
+          grid-template-columns: minmax(0, 1fr) minmax(312px, 1fr);
+          width: 92vw;
+          gap: 22px;
+          padding: 8px 0 16px;
+          align-items: start;
+        }
+        figure {
+          position: sticky;
+          top: 6px;
+          max-width: max(235px, 100svh - 122px);
+        }
+        .modes {
+          margin-top: 6px;
+          font-size: 12px;
+        }
+        h1 {
+          font-size: 24px;
+          margin: 0;
+        }
+        #desc {
+          font-size: 15px;
+          margin: 8px 0;
+        }
+        #grid {
+          padding-top: 14px;
+          margin-top: 12px;
+        }
+        footer {
+          width: 92vw;
+        }
+      }
+
+      .views {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 0;
+      }
+      .views button {
+        padding: 0;
+        min-width: 0;
+        font-size: clamp(14px, 1.3vw, 17px);
+        min-height: 41px;
+        letter-spacing: 0.04em;
+      }
+      :lang(en) .views button {
+        font-size: 14px;
+      }
+      @media (max-width: 390px) {
+        :lang(en) .views button {
+          font-size: 12px;
+        }
+      }
+      #still {
+        background: transparent;
+        color: var(--gold);
+        padding: 6px 0;
+      }
+      #still:hover {
+        background: transparent;
+        color: #fff;
+      }
+      #inspect {
+        background: var(--gold);
+        color: #2f1e0f;
+        border-radius: 24px;
+        padding: 6px 18px;
+      }
+      #inspect:hover {
+        background: #ffe0b0;
+      }
+      #other a:first-child {
+        color: var(--gold);
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <span class="seal" aria-hidden="true">云<br />隐</span
+        ><span data-en="Four Guardians">四大天王</span>
+      </div>
+      <nav>
+        <a id="lang" lang="en">EN</a
+        ><a id="all" href="./bronze.html?list=all" data-en="3D gallery">全寺近观</a>
+      </nav>
+    </header>
+    <main>
+      <figure>
+        <div id="frame" style="--div: 36%">
+          <img id="newer" alt="" /><img id="older" alt="" />
+          <div id="handle" aria-hidden="true"></div>
+          <input id="wipe" type="range" min="0" max="100" value="36" aria-label="左右拖动比较造像" />
+          <div id="message" role="status" data-en="Loading…">载入中…</div>
+        </div>
+        <div class="modes">
+          <button id="before">Beta 15</button>
+          <button id="both" data-en="Slide to compare">滑动对照</button>
+          <button id="after">Beta 16</button>
+        </div>
+      </figure>
+      <section>
+        <div class="heading">
+          <span id="where"></span>
+          <div class="steps">
+            <button id="prev" data-en="Previous">上一尊</button
+            ><button id="next" data-en="Next">下一尊</button>
+          </div>
+        </div>
+        <h1 id="name" aria-live="polite"></h1>
+        <div class="views">
+          <button></button><button></button><button></button><button></button><button></button
+          ><button></button>
+        </div>
+        <p id="desc" aria-live="polite"></p>
+        <div class="actions">
+          <a id="still" data-en="Still view">静观</a>
+          <a id="inspect" data-en="Rotate in 3D">旋转近观</a>
+          <a id="side" data-en="Raking light">素胎侧光</a>
+        </div>
+        <div id="grid"></div>
+      </section>
+    </main>
+    <footer>
+      <span data-en="Matched 3D views · Original interpretations informed by Ming temple sculpture."
+        >云隐寺　·　两版造像采用相同机位渲染。四大天王参考明代寺院彩塑创作。</span
+      >
+      <div id="other">
+        <a id="olderPage" href="./portraits15.html#yunyin" data-en="Buddha · Beta 15"
+          >主尊对照 · Beta 15</a
+        ><span data-en="More in 3D">其他造像近观</span>
+      </div>
+    </footer>
+    <script>
+      const by = (id) => document.getElementById(id);
+      const params = new URLSearchParams(location.search);
+      const en = params.get('lang') === 'en';
+      const t = (zh, english) => (en ? english : zh);
+      if (en) {
+        document.documentElement.lang = 'en';
+        document.title = 'Four Guardians · Yunyin Temple';
+        document.querySelectorAll('[data-en]').forEach((el) => (el.textContent = el.dataset.en));
+        by('wipe').setAttribute('aria-label', 'Slide to compare the two sculptures');
+        by('lang').textContent = '中文';
+        by('lang').lang = 'zh-Hans';
+        by('all').href += '&lang=en';
+        by('olderPage').href = './portraits15.html?lang=en#yunyin';
+      }
+      const figures = [
+        ['king0', '持国', 'Pipa', '持国天王 · 琵琶', 'Dhritarashtra'],
+        ['king1', '增长', 'Sword', '增长天王 · 宝剑', 'Virudhaka'],
+        ['king2', '广目', 'Dragon', '广目天王 · 游龙', 'Virupaksha'],
+        ['king3', '多闻', 'Parasol', '多闻天王 · 宝伞', 'Vaishravana'],
+      ];
+      const other = [
+        ['maitreya', '布袋弥勒', 'Budai Maitreya'],
+        ['medicine', '药师佛', 'Medicine Buddha'],
+        ['guanyin', '白衣观音', 'Guanyin'],
+        ['manjusri', '文殊菩萨', 'Manjushri'],
+        ['young', '年轻侍立像', 'Young disciple'],
+        ['elder', '年长侍立像', 'Elder disciple'],
+        ['zen', '不空成就佛', 'Amoghasiddhi'],
+      ];
+
+      const eyes = [
+        [
+          '眉弓向鼻根收拢，眼睑压低。顺着颧骨下缘看双颊如何转向嘴角。',
+          'Follow the drawn brow down to the nose and the cheekbone towards the corner of the mouth.',
+        ],
+        [
+          '一侧眉峰抬得更高。转到斜侧，看眼窝下方的颧面与下颌处绷起的咬肌。',
+          'One brow lifts. Turn the face to see the cheekbone below the eye and the tense jaw.',
+        ],
+        [
+          '睁目俯视，鼻翼微张。留意眼下隆起的肌肉与上唇之间的转折。',
+          'The eyes open wide under the brows. Trace the transition from the cheek to the upper lip.',
+        ],
+        [
+          '眼尾收窄，视线斜落。看上眼睑的厚度和须髭上方抿紧的唇角。',
+          'The gaze turns to one side. Compare the thickness of the upper lid and the set of the lips.',
+        ],
+      ];
+      const hands = [
+        [
+          [
+            '拨弦',
+            'Pluck',
+            '拇指与食指伸向琴弦，其余三指自然回屈，指节逐次错开。',
+            'Thumb and forefinger reach for the strings. The other fingers curl back at different angles.',
+          ],
+          [
+            '按弦',
+            'Press',
+            '看虎口如何托住琵琶颈，再看四指弯过琴颈，指腹落向弦面。',
+            'The thumb braces the neck of the pipa while the fingertips curl towards the strings.',
+          ],
+        ],
+        [
+          [
+            '竖指',
+            'Sign',
+            '两指上挑，其余手指向掌心回收。换素胎侧光，看掌根到指节的曲线。',
+            'Two fingers rise above the curled fingers. Try side lighting to follow the turn of the palm.',
+          ],
+          [
+            '握剑',
+            'Grip',
+            '虎口抵住剑柄，拇指横压，四指由上至下依次扣紧。',
+            'The thumb locks over the grip as the four fingers wrap around the sword hilt.',
+          ],
+        ],
+        [
+          [
+            '握龙',
+            'Grasp',
+            '龙身从虎口穿过，手指顺着弧度围拢，指节的高低各有差别。',
+            'The dragon bends through the hand. Each finger curves around it at a different height.',
+          ],
+          [
+            '托珠',
+            'Jewel',
+            '掌心上托，指腹沿着宝珠下缘兜起。转向侧面能看到指尖和珠面的接触。',
+            'The cupped palm supports the jewel. Turn to one side to see how the fingertips meet the sphere.',
+          ],
+        ],
+        [
+          [
+            '垂手',
+            'Rest',
+            '手腕微垂，手指松开。看掌背如何沿着指骨逐渐收窄。',
+            'The wrist dips. Follow the back of the hand as it tapers into the relaxed fingers.',
+          ],
+          [
+            '执伞',
+            'Shaft',
+            '拇指从伞柄后方绕出。看食指与小指收拢的角度如何变化。',
+            'The thumb wraps around the shaft. Compare the angles of the index finger and the little finger.',
+          ],
+        ],
+      ];
+      const details = hands.map((pair, i) => [
+        ['神态', 'Face', ...eyes[i]],
+        ...pair,
+        [
+          '肩甲',
+          'Relief',
+          '沿肩甲上的兽面向外看，卷叶从高处翻下，末端逐渐收细，金彩在凸棱上断续显现。',
+          'Follow the raised mask into the curling leaves. Flecks of gold catch on the ridges.',
+        ],
+        [
+          '全甲',
+          'Armour',
+          '护心镜有内外两层莲瓣，外圈共' +
+            [10, 12, 8, 14][i] +
+            '瓣。再往下看，甲片以皮绦和成对的铆钉连接。',
+          'The outer ring of the breastplate has ' +
+            [10, 12, 8, 14][i] +
+            ' petals. Below it, paired rivets secure the leather ties.',
+        ],
+        [
+          '全身',
+          'Full',
+          '从眉眼看到双手，再把视线落到层叠的裙甲，观察整尊造像的重心。',
+          'Look from the face to the hands and down to the overlapping skirt plates to see how the figure carries its weight.',
+        ],
+      ]);
+      const views = Array.from(document.querySelectorAll('.views button'));
+      let index = 0,
+        angle = 0,
+        sequence = 0;
+      const query = (key) => './bronze.html?work=' + key + (en ? '&lang=en' : '');
+      for (const [key, zh, english] of other) {
+        const link = document.createElement('a');
+        link.textContent = t(zh, english);
+        link.href = query(key);
+        by('other').append(link);
+      }
+      const wipe = by('wipe');
+      function draw(value) {
+        wipe.value = value;
+        const amount = wipe.valueAsNumber;
+        by('frame').style.setProperty('--div', amount + '%');
+        by('handle').hidden = amount === 0 || amount === 100;
+        wipe.setAttribute('aria-valuetext', 'Beta 15 ' + amount + '%, Beta 16 ' + (100 - amount) + '%');
+        by('before').setAttribute('aria-pressed', String(amount === 100));
+        by('after').setAttribute('aria-pressed', String(amount === 0));
+        by('both').setAttribute('aria-pressed', String(amount > 0 && amount < 100));
+      }
+      wipe.oninput = () => draw(wipe.value);
+      // Match the entire image width, including the two edges. Native
+      // range tracks reserve different thumb margins on different devices.
+      let pointer = null;
+      function scrub(event) {
+        if (pointer !== event.pointerId) return;
+        const box = wipe.getBoundingClientRect();
+        if (box.width) draw(Math.round((100 * (event.clientX - box.left)) / box.width));
+      }
+      wipe.onpointerdown = (event) => {
+        if (!event.isPrimary || event.button !== 0 || pointer !== null) return;
+        event.preventDefault();
+        wipe.focus({ preventScroll: true });
+        pointer = event.pointerId;
+        wipe.setPointerCapture(pointer);
+        scrub(event);
+      };
+      wipe.onpointermove = scrub;
+      wipe.onpointerup = (event) => {
+        scrub(event);
+        if (event.pointerId === pointer) pointer = null;
+      };
+      wipe.onlostpointercapture = wipe.onpointercancel = (event) => {
+        if (event.pointerId === pointer) pointer = null;
+      };
+      by('before').onclick = () => draw(100);
+      by('after').onclick = () => draw(0);
+      by('both').onclick = () => draw(50);
+      // Reveal a pair only when both images for this exact selection have loaded.
+      async function loadPair(key, caption) {
+        const request = ++sequence;
+        const message = by('message');
+        message.textContent = t('载入中…', 'Loading…');
+        message.hidden = false;
+        try {
+          await Promise.all(
+            [15, 16].map(async (version) => {
+              const img = by(version === 15 ? 'older' : 'newer');
+              img.alt = caption + ' · Beta ' + version;
+              img.src = './pairs/v16/' + key + '-' + version + '-' + angle + '.webp';
+              await img.decode();
+            })
+          );
+          if (request === sequence) message.hidden = true;
+        } catch {
+          if (request !== sequence) return;
+          const retry = document.createElement('button');
+          retry.textContent = t('未能载入，点此重试', 'Could not load. Try again');
+          retry.onclick = () => loadPair(key, caption);
+          message.replaceChildren(retry);
+        }
+      }
+      function select(i, view = 0) {
+        index = (i + figures.length) % figures.length;
+        angle = view;
+        const [key, , , zh, english] = figures[index];
+        const poses = details[index];
+        const [label, labelEn, description, descriptionEn] = poses[angle];
+        by('where').textContent = t('雨花殿', 'Yuhua Hall') + '　·　0' + (index + 1) + ' / 04';
+        by('name').textContent = t(zh, english);
+        by('desc').textContent = t(description, descriptionEn);
+        views.forEach((b, i) => {
+          b.textContent = t(poses[i][0], poses[i][1]);
+          b.setAttribute('aria-pressed', String(i === angle));
+        });
+        const framing = ['face', 'hands', 'hands', 'robe', 'robe', 'full'][angle];
+        const detail = [0, 1, 2, 1, 0, 0][angle];
+        by('inspect').href = query(key) + '&view=' + framing + (detail ? '&detail=' + detail : '');
+        by('still').href =
+          './bronze.html?mode=shrine&work=' +
+          key +
+          (en ? '&lang=en' : '') +
+          (framing === 'full' ? '&view=full' : '');
+        by('side').href = by('inspect').href + '&finish=clay&light=side';
+        Array.from(by('grid').children).forEach((b, j) =>
+          b.setAttribute('aria-pressed', String(index === j))
+        );
+        const url = new URL(location.href);
+        url.hash = key;
+        if (angle) url.searchParams.set('angle', String(angle));
+        else url.searchParams.delete('angle');
+        if (location.protocol !== 'file:') history.replaceState(null, '', url);
+        url.searchParams.set('lang', en ? 'zh-Hans' : 'en');
+        by('lang').href = url.href;
+        loadPair(key, t(zh, english) + ' · ' + t(label, labelEn));
+      }
+      function restore() {
+        const key = location.hash.slice(1);
+        // Legacy links to sculptures outside this comparison open the corresponding model.
+        if (key === 'yunyin') {
+          location.replace('./portraits15.html' + location.search + '#yunyin');
+          return;
+        }
+        if (other.some((row) => row[0] === key)) {
+          location.replace(query(key));
+          return;
+        }
+        const angle = Number(new URLSearchParams(location.search).get('angle'));
+        select(
+          Math.max(
+            0,
+            figures.findIndex((row) => row[0] === key)
+          ),
+          [1, 2, 3, 4, 5].includes(angle) ? angle : 0
+        );
+      }
+      function choose(i) {
+        const next = (i + figures.length) % figures.length;
+        select(next, angle);
+      }
+      figures.forEach(([key, zh, english, name, nameEn], i) => {
+        const b = document.createElement('button'),
+          img = new Image();
+        img.alt = '';
+        img.src = './studio/' + key + '.webp';
+        b.append(img, t(zh, english));
+        b.setAttribute('aria-label', t(name, nameEn));
+        b.onclick = () => choose(i);
+        by('grid').append(b);
+      });
+      views.forEach((b, i) => (b.onclick = () => select(index, i)));
+      by('prev').onclick = () => choose(index - 1);
+      by('next').onclick = () => choose(index + 1);
+      window.addEventListener('hashchange', restore);
+      window.addEventListener('keydown', (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.target === wipe) return;
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          choose(index + (e.key === 'ArrowLeft' ? -1 : 1));
+        } else if (/^[1-6]$/.test(e.key)) select(index, Number(e.key) - 1);
+      });
+      draw(wipe.value);
+      restore();
+    </script>
+  </body>
+</html>

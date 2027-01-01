@@ -1,8 +1,12 @@
+import { altarProjection } from './offerings.js';
+export { altarEffects } from './offerings.js';
+import { drawDevotee } from './devotee.js';
+import { hallLabels } from './hall-labels.js';
 import { art } from './art.js';
 import { offerings as products, selection, plan, nextLamp } from './content.js';
 
 const $ = (s) => document.getElementById(s);
-const { min, max, abs, hypot, PI, sin, cos, atan, tan, exp } = Math;
+const { min, max, abs, PI, atan, exp } = Math;
 const range = (x) => min(1, max(0, x)),
   ease = (x) => range(x) ** 2 * (3 - 2 * range(x));
 const money = (n) => '¥' + n.toFixed(2);
@@ -22,21 +26,6 @@ const centers = [
   [-1.24, 2.94, -6.04],
   [1.24, 2.94, -6.04],
 ];
-function screen(c, x, y, z) {
-  x -= c.x;
-  y -= c.y;
-  z -= c.z;
-  const a = x * sin(c.yaw) - z * cos(c.yaw),
-    dep = a * cos(c.pitch) + y * sin(c.pitch);
-  if (dep < 0.24) return [-2000, -2000, 0];
-  const k = (innerHeight * 0.5) / tan((c.fov * PI) / 360) / dep;
-  return [
-    (innerWidth / 2) * (1 - (c.shift || 0)) + (x * cos(c.yaw) + z * sin(c.yaw)) * k,
-    innerHeight / 2 - (y * cos(c.pitch) - a * sin(c.pitch)) * k,
-    k,
-  ];
-}
-
 export function createJourney({ available, settings, language, reduce, onLeave, chime }) {
   const prices = products.map((id) => settings.demoAmounts[id]);
   const { bowCount, showSimulatedCheckout } = settings;
@@ -46,6 +35,9 @@ export function createJourney({ available, settings, language, reduce, onLeave, 
     course = $('course');
   const gifts = [0, 0, 0, 0],
     t = () => available[language()].ritual;
+  const copy = () => hallLabels[language()] || hallLabels.en;
+  let observer = true,
+    progressValue = 0;
   let state = 'pick',
     selected = selection(settings),
     seq = [],
@@ -82,8 +74,14 @@ export function createJourney({ available, settings, language, reduce, onLeave, 
     held = 0;
     gifts.fill(0);
   }
-  function open() {
-    if (!paused) clean();
+  function open(onlyBows = false) {
+    if (!paused || onlyBows) clean();
+    if (onlyBows) {
+      selected.fill(false);
+      seq = [4];
+      state = 4;
+    }
+    progressValue = 0;
     paused = false;
     document.body.classList.add('praying');
     root.hidden = false;
@@ -201,7 +199,8 @@ export function createJourney({ available, settings, language, reduce, onLeave, 
         '</div><button id="sum" class="primary" data-do="checkout"></button><div id="comp">' +
         button('free', u.free, 'secondary') +
         '</div>' +
-        (showSimulatedCheckout ? note(u.demo) : '');
+        (showSimulatedCheckout ? note(u.demo) : '') +
+        button('directBow', copy().direct, 'direct-bow');
     } else if (state === 'pay') {
       html =
         title(u.confirm) +
@@ -252,6 +251,7 @@ export function createJourney({ available, settings, language, reduce, onLeave, 
         button('leave', u.return) +
         button('repeat', u.repeat, 'secondary');
     } else if (state === 4) {
+      progressValue = 0;
       html =
         '<div class="counter">' +
         u.count +
@@ -262,7 +262,8 @@ export function createJourney({ available, settings, language, reduce, onLeave, 
         '</b></div><div class="pair">' +
         button('bow', u.bow) +
         (bows < bowCount - 1 ? button('auto', u.auto, 'outline') : '') +
-        '</div>';
+        '</div>' +
+        button('view', observer ? copy().first : copy().observer, 'bow-view');
     } else {
       let txt = u.act0;
       if (state === 0) setSpot(0, txt);
@@ -339,6 +340,15 @@ export function createJourney({ available, settings, language, reduce, onLeave, 
     if (!b || b.disabled || wait || root.hidden) return;
     const a = b.dataset.do,
       n = Number(a.slice(-1));
+    if (a === 'directBow') {
+      open(true);
+      return;
+    }
+    if (a === 'view') {
+      observer = !observer;
+      b.textContent = observer ? copy().first : copy().observer;
+      return;
+    }
     if (a.startsWith('choice')) {
       selected[n] = !selected[n];
       drawChoices();
@@ -405,8 +415,9 @@ export function createJourney({ available, settings, language, reduce, onLeave, 
         render();
       }
     } else if (wait === 'bow') {
-      const duration = reduce ? 1.8 : 3.65,
+      const duration = reduce ? 1.8 : observer ? 5.15 : 3.65,
         p = range(elapsed / duration);
+      progressValue = reduce ? 0 : p;
       const phase = p < 0.22 ? 0 : p < 0.61 ? 1 : 2;
       if (held !== phase) {
         held = phase;
@@ -472,7 +483,15 @@ export function createJourney({ available, settings, language, reduce, onLeave, 
     } else {
       fov = max(62, fit(0.395));
       pitch = 0.128;
-      if (reduce) {
+      if (observer) {
+        fov = min(98, max(78, fit(0.51)));
+        pitch = a < 0.87 ? -0.044 : -0.088;
+        if (live) {
+          y = 3.35;
+          z = -0.35;
+          if (!reduce) z -= 0.1 * sink;
+        }
+      } else if (reduce) {
         pitch -= bend * 0.045;
       } else {
         pitch -= 0.25 * sink + (live ? 0.72 : 0.79) * bend;
@@ -487,8 +506,9 @@ export function createJourney({ available, settings, language, reduce, onLeave, 
     for (const [key, v] of Object.entries({ x: 0, y, z, pitch, yaw, shift, fov })) {
       c[key] = abs(v - c[key]) < (key === 'fov' ? 0.03 : 0.00024) ? v : c[key] + (v - c[key]) * k;
     }
+    const screen = spots.length && altarProjection(c, w, h);
     for (const [el, index] of spots) {
-      const [x, y] = screen(c, ...centers[index]);
+      const [x, y] = screen(...centers[index]);
       el.style.transform =
         'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) translate(-50%,-50%)';
     }
@@ -497,6 +517,14 @@ export function createJourney({ available, settings, language, reduce, onLeave, 
     open,
     close: leave,
     tick,
+    drawFigure(ctx, w, h, night) {
+      if (state !== 4 || root.hidden || !observer) return;
+      const height = Math.min(w * 0.87, h * (w / h > 1 ? 0.469 : 0.411));
+      const width = height * 0.8;
+      const floor = h - Math.max(h * 0.083, Math.min(105, h * 0.145));
+      const x = w / 2 - width * 0.8;
+      drawDevotee(ctx, progressValue, { x, y: floor - height, width, height }, night);
+    },
     gifts,
     get active() {
       return !root.hidden;
@@ -508,77 +536,4 @@ export function createJourney({ available, settings, language, reduce, onLeave, 
       return t().guide;
     },
   };
-}
-
-// The same camera transform is used by live geometry and by the six-face player.
-export function altarEffects(ctx, c, t, live) {
-  const [incense, lamps, , tag] = c.gifts;
-  if (!incense && !lamps && !tag) return;
-  const w = innerWidth,
-    h = innerHeight;
-  function visible(x, y, r) {
-    return x > -r && x < w + r && y > -r && y < h + r;
-  }
-  function halo(x, y, r, color, power) {
-    if (r < 1 || !visible(x, y, r)) return;
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, 'rgba(' + color + ',' + power + ')');
-    g.addColorStop(0.26, 'rgba(' + color + ',' + power * 0.39 + ')');
-    g.addColorStop(1, 'rgba(' + color + ',0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-  }
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  if (incense)
-    for (let j = -1; j <= 1; j++) {
-      const [x, y, r] = screen(c, j * 0.093, 3.552 + (live ? 0.33 * (1 - incense) : 0), -5.69);
-      if (r <= 0 || !visible(x, y, r * 1.3)) continue;
-      halo(x, y, 0.059 * r, '255,87,15', 0.85 + 0.14 * sin(4 * t + j * 1.4));
-      halo(x, y, 0.017 * r, '255,213,117', 0.88);
-      ctx.lineCap = 'round';
-      for (let i = 0; i < 9; i++) {
-        const m = i / 9,
-          phase = t * 0.94 + j * 0.42;
-        const L = r * (0.65 + 0.68 * m + 0.07 * sin(t * 0.8 + i));
-        const g = ctx.createLinearGradient(x, y, x, y - L);
-        g.addColorStop(0, 'rgba(230,220,216,.016)');
-        g.addColorStop(0.072, 'rgba(220,224,233,.064)');
-        g.addColorStop(0.51, 'rgba(192,196,216,.027)');
-        g.addColorStop(1, 'rgba(233,233,245,0)');
-        ctx.strokeStyle = g;
-        ctx.lineWidth = max(0.7, r * (0.008 + 0.018 * m));
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        for (let p = 1; p <= 20; p++) {
-          const b = p / 20,
-            s = (b * L) / r;
-          const wav =
-            0.08 * sin(s * 6 - phase) +
-            0.034 * sin(13 * s - 1.3 * t + i * 0.071) +
-            0.032 * sin(8 * s + t * 0.61) +
-            0.115 * m -
-            0.024;
-          ctx.lineTo(x + wav * r * s * (1 + sin(t * 0.34) * 0.28), y - b * L);
-        }
-        ctx.stroke();
-      }
-    }
-  for (let side of [-1, 1]) {
-    if (!(lamps & (side < 0 ? 1 : 2))) continue;
-    const [x, y, r] = screen(c, 0.65 * side, 3.035, -5.76);
-    if (!r || !visible(x, y, r * 0.52)) continue;
-    const flicker = 1 + sin(7 * t + side) * 0.06 + sin(12.3 * t) * 0.05;
-    halo(x, y, r * 0.43 * flicker, '255,107,15', 0.35);
-    halo(x, y, r * 0.14 * flicker, '255,166,41', 0.65);
-    ctx.fillStyle = 'rgba(255,241,199,.85)';
-    ctx.beginPath();
-    ctx.ellipse(x, y + 0.024 * r, 0.014 * r, 0.047 * r * flicker, 0.12 * sin(t * 6), 0, 2 * PI);
-    ctx.fill();
-  }
-  if (tag) {
-    const [x, y, r] = screen(c, 0, 2.2, -5.362);
-    halo(x, y, 0.14 * r, '255,141,40', 0.17 + 0.052 * sin(t * 2.35));
-  }
-  ctx.restore();
 }

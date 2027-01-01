@@ -60,8 +60,8 @@ function foliage(ctx, pine) {
     ctx.fill();
   };
   const dots = pine
-    ? ['#1e3933', '#234a3e', '#345f48', '#497a50', '#70904f', '#a0ac60']
-    : ['#ad4669', '#d35d83', '#ee87a1', '#ffb2c4', '#ffdae1', '#fff6ef'];
+    ? ['#192f27', '#224032', '#365941', '#4f7540', '#88994d', '#bdb660']
+    : ['#933e56', '#b95672', '#ec98a1', '#ffbbbf', '#ffded9', '#fffaf0'];
   for (let sheet = 0; sheet < 2; sheet++) {
     ctx.save();
     ctx.translate(256 + 512 * sheet, 256);
@@ -90,13 +90,13 @@ function foliage(ctx, pine) {
         );
         const c = dots[idx];
         if (pine) {
-          const t = Math.atan2(py - y - 16, px - x),
+          const t = Math.atan2(py - y - 11, px - x),
             rad = r(10, 29);
           ctx.strokeStyle = c;
-          ctx.lineWidth = r(1.6, 3.2);
+          ctx.lineWidth = r(1.04, 2.4);
           ctx.beginPath();
           for (let j = 0; j < 9; j++) {
-            const b = t + r(-1.1, 1.1),
+            const b = t + r(-0.95, 0.95),
               m = r(0.5, 1.1) * rad;
             ctx.moveTo(px, py);
             ctx.lineTo(px + m * Math.cos(b), py + m * Math.sin(b));
@@ -104,7 +104,7 @@ function foliage(ctx, pine) {
           ctx.stroke();
         } else {
           const rad = r(4, 13);
-          const sides = k > 44 ? 5 : 1;
+          const sides = k > 31 ? 5 : 1;
           if (sides === 1) {
             disk(px, py, rad, c);
             continue;
@@ -121,6 +121,78 @@ function foliage(ctx, pine) {
           ctx.fill();
           disk(px, py, rad * 0.24, '#ce557c');
           if (rad > 8) disk(px + 1.2, py - 0.6, rad * 0.13, '#ffd788');
+        }
+      }
+    }
+    // Break up the circular silhouette with forked twigs. The needle
+    // fans and buds extend into the empty margins of this atlas tile.
+    const accent = range((pine ? 631 : 8947) + sheet);
+    const line = (x, y, x2, y2, width, c) => {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x2, y2);
+      ctx.lineWidth = width;
+      ctx.strokeStyle = c;
+      ctx.stroke();
+    };
+    for (let k = 0; k < 56; k++) {
+      const theta = k * 2.4,
+        dx = Math.cos(theta),
+        dy = Math.sin(theta);
+      let root = null,
+        best = -Infinity;
+      for (const l of lumps) {
+        const score = dx * l.x + dy * l.y - 0.5 * Math.abs(dy * l.x - dx * l.y);
+        if (score > best) {
+          best = score;
+          root = l;
+        }
+      }
+      const tx = root.x + dx * root.s * 0.42,
+        ty = root.y + dy * root.s * 0.42,
+        reach = Math.min(242, Math.hypot(tx, ty) + accent(22, 64));
+      const x = dx * reach,
+        y = dy * reach;
+      const mx = (tx + x) * 0.5 + accent(-7, 7),
+        my = (ty + y) * 0.5 + accent(-7, 7);
+      line(tx, ty, mx, my, 1.75, pine ? '#3e4533' : '#61322d');
+      line(mx, my, x, y, 1.28, pine ? '#344831' : '#663330');
+      for (let h = 0; h < 4; h++) {
+        const f = accent(0.19, 0.98);
+        const px = (1 - f) * mx + x * f,
+          py = (1 - f) * my + y * f;
+        const ang = theta + (h % 2 ? 1 : -1) * accent(0.41, 1.08);
+        const ex = px + Math.cos(ang) * accent(4, 14),
+          ey = py + Math.sin(ang) * accent(3, 12);
+        if (Math.max(Math.abs(ex), Math.abs(ey)) > 230) continue;
+        line(px, py, ex, ey, 1.1, pine ? '#495533' : '#7c463e');
+        if (pine) {
+          const tint = Math.floor(accent(0, 2) + (dy < 0 ? 1 : 0));
+          for (let j = 0; j < 3; j++) {
+            ctx.beginPath();
+            ctx.strokeStyle = dots[j + tint];
+            ctx.lineWidth = 1.62 - j * 0.19;
+            for (let n = 0; n < 7; n++) {
+              const a = ang + accent(-1.37, 1.37),
+                b = accent(6, 21);
+              ctx.moveTo(ex, ey);
+              ctx.lineTo(ex + b * Math.cos(a), ey + b * Math.sin(a));
+            }
+            ctx.stroke();
+          }
+        } else {
+          for (let n = 0; n < 5; n++) {
+            const a = ang + (n * TAU) / 5,
+              rad = accent(2.4, 4.5);
+            disk(
+              ex + Math.cos(a) * rad * 0.93,
+              ey + Math.sin(a) * rad * 0.93,
+              rad,
+              dots[2 + Math.floor(accent(0, 4))]
+            );
+          }
+          disk(ex, ey, 1.9, '#b64459');
+          disk(ex + 1.1, ey - 1.2, 1.3, '#ffdf89');
         }
       }
     }

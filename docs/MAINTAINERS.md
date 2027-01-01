@@ -1,5 +1,7 @@
 # 项目维护 · Maintainer guide
 
+使用 Node.js 22.13 或更高版本。席位测试使用 Node 内置的 SQLite，普通启动和打包无需另外安装数据库。
+
 ## 首次建仓
 
 建议仓库名为 `yunyin-temple`，主分支为 `main`。先由项目负责人确认原创部分采用 MIT 许可，核对素材来源与公开范围。项目中的 `private: true` 用于防止误发到 npm，Git 仓库可见性由托管平台独立设置。
@@ -52,18 +54,24 @@ git push -u origin main
 
 1. 贡献者在议题中说明问题，独立分支提交修改。维护者检查变更范围、素材许可、宗教用语和隐私。涉及特定传统的内容应邀请了解该传统的参与者复核。
 2. [检查工作流](../.github/workflows/check.yml) 针对合并请求、主分支推送、以 v 开头的标签和手动运行执行测试与打包。它只需要读取项目源码。请先审查陌生贡献者提交的脚本和工作流，再决定是否运行。
-3. 依次测试中英文、横竖屏、昼夜、模拟支付与免费体验。点亮右灯后暂离，再次进入应保留右灯。全部取消供品应直接许愿。完成三拜后可重来。用虚构愿文测试，刷新后应清除。设备支持时同时测试实时 3D 和全景模式。
+3. 依次测试中英文、横竖屏、昼夜、模拟支付与免费体验。点亮右灯后暂离，再次进入应保留右灯。全部取消供品应直接许愿。完成三拜后可重来。用虚构愿文测试，刷新后应清除。设备支持时同时测试实时 3D 和全景模式。再用 `?start=bow` 核对直接礼拜、人物视角和第一视角，用 `?start=together` 核对选席、组内邀请和离席。
 4. 维护者合并后，变更记录和 `package.json` 使用同一版本号。通过 `npm run package` 可生成静态网页 ZIP。工作流在非合并请求运行通过后会保存网页包供检查，不会改动任何运行中的网站。
 5. 复核后由维护者选择是否发布版本、分发源码或更新体验站。保留上版网页包及对应 Git 标签。更新时整体替换该项目的静态目录，避免新旧脚本与翻译混用。若出现问题，恢复上版目录后重新核对入口和完整流程。
 
+## 共修服务升级
+
+从 Beta 1 升级时，静态版直接替换完整 `web/`。本地同坐应同时更新前后端并重启服务，重启将释放该进程中的全部席位。共享部署另需按[同坐迁移说明](SHARED.md#部署共享服务)创建 D1 表、接入同源路由，再启用前端同坐入口。先在独立环境验证两位访客加入同一小组、不同小组互不干扰、满席和断线回退。若需临时停用共修，移除入口标记并停用席位路由，保留数据库迁移历史。
+
 ## 维护边界
 
-- 开发服务器只监听本机地址。移动设备测试应使用独立预览站。静态服务器应正确提供 JS、JSON、TTF、WebP 和二进制文件的类型。
-- 页面访问无需账号。运行中的项目不含收款、捐赠、储值或数据库。不得将愿文写入日志、网址、统计脚本或第三方服务。托管服务自身的请求日志应单独核对。
+- 开发服务器默认只监听本机地址。可信局域网测试可按[同殿静坐说明](SHARED.md)指定 TEMPLE_LAN，其他场景可使用独立静态预览站。静态服务器应正确提供 JS、JSON、TTF、WebP 和二进制文件的类型。
+- 程序自身不要求账户。托管站点可以独立设置访问权限。项目不含收款、捐赠或储值服务。仅 D1 部署需要数据库，用于管理临时席位。不得将愿文写入日志、网址、统计脚本或第三方服务。托管服务自身的请求日志应单独核对。
 - 开源许可与实际运营是两件事。决定在哪些地区对外提供服务前，维护者应按当地要求核实可提供的内容与服务范围。涉及收款的设计需要另立项目评估。
 
 ## English summary
 
-Import the extracted source, including the hidden `.github/` directory, into a fresh repository after confirming license and ownership. Protect the main branch and request reviews. The suggested checks run on pull requests, pushes to main, version tags and manual runs. No workflow deploys the site. Use `npm test` and `npm run package`, then preview and retain the previous static package before any deployment.
+Use Node.js 22.13 or newer. Import the extracted source, including the hidden `.github/` directory, into a fresh repository after confirming license and ownership. Protect the main branch and request reviews. The suggested checks run on pull requests, pushes to main, version tags and manual runs. No workflow deploys the site. Use `npm test` and `npm run package`, then preview and retain the previous static package before any deployment.
+
+For optional shared seats, update both client and server. See the [shared deployment guide](SHARED.md#english) for D1 migration, the same-origin route, and access boundaries. Keep invitation links out of issue reports.
 
 The settings example above hides the simulated checkout, preselects the lamps and uses one bow. `initialOfferings` accepts any subset of the three supported IDs. `demoAmounts` uses integer demo values from 1 to 99. `bowCount` accepts 1–9. Keep private testing data and hosting credentials out of the repository.

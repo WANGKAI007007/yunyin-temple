@@ -1,3 +1,5 @@
+import { mountain } from './mountain.js';
+import { architecture } from './architecture.js';
 import * as T from './three.module.js';
 import { table, burner, lamp as oilLamp, mat } from './altar.js';
 import { vase, bouquet } from './bouquet.js';
@@ -29,7 +31,7 @@ class Stream {
     return this.buf.subarray(0, this.length);
   }
 }
-export function build(bounce) {
+export function build(bounce, scan) {
   let seed = 31;
   const rand = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
   const R = (x, y) => x + (y - x) * rand();
@@ -58,14 +60,22 @@ export function build(bounce) {
       const image = typeof key !== 'string';
       const [nv, ni] =
         key === 'static'
-          ? [706000, 1770000]
-          : key === 'swim'
-            ? [25000, 101000]
-            : key.width === 256
-              ? [160000, 580000]
-              : key.width === 1024 && key.height === 512
-                ? [82500, 123000]
-                : [300, 480];
+          ? [637000, 1680000]
+          : key === 'courts'
+            ? [441000, 1970000]
+            : key === 'land'
+              ? [175000, 492000]
+              : key === 'joinery'
+                ? [23200, 44000]
+                : key.width === 1024 && key.height === 1024
+                  ? [2400, 3600]
+                  : key === 'swim'
+                    ? [25000, 101000]
+                    : key.width === 256
+                      ? [160000, 580000]
+                      : key.width === 1024 && key.height === 512
+                        ? [82500, 123000]
+                        : [300, 480];
       groups.set(key, {
         im: image ? key : null,
         pack: new Stream(Float32Array, nv * 12),
@@ -190,16 +200,22 @@ export function build(bounce) {
       if (!o.isMesh) return;
       const mat = o.material;
       curr = mat.map ? batch(mat.map.image) : save;
-      add(o.geometry, o.matrixWorld, mat.color, mat.alphaTest ? 6 : type, mat.vertexColors);
+      // Reserve distinct tags for cherry crowns and blossoms without moving a vertex.
+      const cherry = group.name === 'sakura';
+      const surface = mat.alphaTest ? (cherry ? 25 : 6) : cherry && o.name === 'Blooms' ? 26 : type;
+      add(o.geometry, o.matrixWorld, mat.color, surface, mat.vertexColors);
     });
     curr = save;
   }
   function halo(x, y, z, s = 1) {
     glows.push([x, y, z, s]);
   }
-  function plaque(text, x, y, z, w, h) {
-    box(x, y, z, w + 0.2, h + 0.22, 0.18, wine, 1);
-    box(x, y, z + 0.1, w + 0.1, h + 0.1, 0.07, gold, 3);
+  function plaque(text, x, y, z, w, h, rotation = 0) {
+    const before = curr;
+    const face = (d, W, H, D, col, tag) =>
+      box(x + d * sin(rotation), y, z + d * cos(rotation), W, H, D, col, tag, 0, rotation);
+    face(0, w + 0.2, h + 0.22, 0.18, wine, 1);
+    face(0.1, w + 0.1, h + 0.1, 0.07, gold, 3);
     let cv = document.createElement('canvas');
     cv.width = 1024;
     cv.height = 336;
@@ -211,7 +227,7 @@ export function build(bounce) {
     g.strokeRect(15, 15, 994, 306);
     g.lineWidth = 2;
     g.strokeRect(28, 28, 968, 280);
-    g.font = '222px Temple, serif';
+    g.font = '222px Temple, Plaques, serif';
     g.textBaseline = 'middle';
     g.textAlign = 'center';
     for (let i = 0; i < text.length; i++) {
@@ -223,8 +239,20 @@ export function build(bounce) {
       g.fillText(text[i], 512 + (i - (text.length - 1) / 2) * 231, 174, 225);
     }
     batch(cv);
-    put(plane, x, y, z + 0.15, w, h, 1, 0xffffff, 5);
-    curr = all;
+    put(
+      plane,
+      x + 0.15 * sin(rotation),
+      y,
+      z + 0.15 * cos(rotation),
+      w,
+      h,
+      1,
+      0xffffff,
+      5,
+      0,
+      rotation
+    );
+    curr = before;
   }
   function lantern(x, y, z, s = 1, hang = 1) {
     cyl(x, y + s * 0.61, z, 0.022 * s, s * hang, edge, 1, 5);
@@ -415,7 +443,8 @@ export function build(bounce) {
   roof(0, -7.15, 12.21, 10.7, 6.24, 3.86, 1);
   plaque('大雄宝殿', 0, 8, -0.44, 4.4, 1.36);
   for (let s of [-1, 1]) {
-    for (let x of [2.8, 5.05, 8.35, 10.3]) lantern(s * x, 6.76, -0.13, x === 10.3 ? 1.15 : 1.43, 1.96);
+    for (let x of [2.8, 5.05, 8.35, 10.3])
+      lantern(s * x, 6.76, -0.13, x === 10.3 ? 1.15 : 1.43, 1.96);
     for (let x of [2.8, 5.9, 8.7]) lantern(s * x, 7.24, -7.55, 1.03, 2.13);
     for (let x of [3.55, 7.4]) lantern(s * x, 10.81, -2.05, 0.89, 2);
     for (let x of [4.1, 6.9]) pole(s * x, -9.66, 1.52, 7, 0.4);
@@ -432,7 +461,33 @@ export function build(bounce) {
       halo(s * 6.85, 3, z, 4);
     }
   }
-  prop(buddha(), 0, 1.59, -9.5, 1.085, 0, 3);
+  // Keep the central bronze in the same rebakeable batch as the side-hall
+  // figures. The historic static shading now covers only the fixed surround.
+  batch('courts');
+  prop(buddha({ attendants: true }), 0, 1.59, -9.5, 1.085, 0, 3);
+  // Gathered saffron curtains frame the triad. Their curved hems stop
+  // outside the line of sight from the central cushion to the two disciples.
+  for (const side of [-1, 1]) {
+    const weft = (u, v) => {
+      const h = 8.645 - v * (3.082 + 0.79 * u + 0.23 * sin(PI * u));
+      const inner = 1.48 + 1.495 * pow(v, 0.71) + 0.046 * sin(PI * 5 * v);
+      const x = inner + u * (4.685 - inner);
+      const ripple = sin(37 * u + 3 * v) + 0.41 * sin(65 * u + 2.2 * v) + 0.35 * cos(13 * u + v);
+      const roll = sin(27 * u + 1.5 * v);
+      return [
+        side * x,
+        h + 0.081 * roll * v,
+        -8.561 + 0.113 * ripple + 0.15 * v,
+        0.78 + 0.141 * ripple,
+      ];
+    };
+    mesh(weft, 74, 28, 0xd19337, 29);
+    for (let i = 0; i < 37; i++) {
+      const [x, y, z] = weft((i + 0.5) / 37, 1);
+      cyl(x, y - 0.047, z, 0.011, 0.11, 0xae6e28, 3, 5, 1.33);
+    }
+  }
+  batch('static');
   // Carved altar and kneeler. Offerings use independently animated material groups.
   prop(table(), 0, 1.58, -5.92, 1, 0, 15);
   prop(mat(), 0, 1.583, -3.53, 1, 0, 15);
@@ -464,7 +519,7 @@ export function build(bounce) {
     prop(vase(), s * 1.24, 2.54, -6.04, 1, 0, 14);
     prop(bouquet(s === -1 ? 1 : 2), s * 1.24, 2.54, -6.04, 1, 0, 20);
     // Gilt-framed silk hangings in the inner sanctuary.
-    for (let x of [2.69, 5.63]) {
+    for (let x of [3.85, 5.63]) {
       let xx = x * s,
         z = -10.6 + (x > 4 ? 0.4 : 0);
       cyl(xx, 7.94, z, 0.019, 1.4, gold, 3, 7);
@@ -539,7 +594,15 @@ export function build(bounce) {
       box(x, y + (a + b * 0.5) * s, z, d * s, b * s, d * s, col, col === 0xffbf66 ? 4 : 2);
     for (let i of [-1, 1])
       for (let k of [-1, 1])
-        box(x + i * 0.28 * s, y + 1.48 * s, z + k * 0.28 * s, 0.074 * s, 0.57 * s, 0.074 * s, shade);
+        box(
+          x + i * 0.28 * s,
+          y + 1.48 * s,
+          z + k * 0.28 * s,
+          0.074 * s,
+          0.57 * s,
+          0.074 * s,
+          shade
+        );
     for (let j = 0; j < 3; j++)
       box(
         x,
@@ -756,10 +819,12 @@ export function build(bounce) {
   }
   tower(-19, -23, 6);
   tower(28, -30, 5);
+  let enlarged = false;
   let trees = {},
     lilies = [lotus(37), lotus(50), lotus(34)],
     rocks = [bank(4), bank(19), bank(7)];
   function plant(x, z, s, kind = 'pine', y = 0) {
+    if (!enlarged && (z < -16 || z > 30)) x = Math.sign(x) * (23.8 + Math.abs(x) * 0.23);
     let i = Math.floor(rand() * 3);
     prop((trees[kind + i] ??= tree(kind, 42 + i * 31)), x, y, z, s, R(0, TAU));
   }
@@ -796,6 +861,29 @@ export function build(bounce) {
       prop(lilies[i % 3], x, -0.328, z, R(0.69, 1.31), R(0, TAU));
     }
   }
+  architecture({ batch, put, box, cyl, orb, arch });
+  enlarged = true;
+  mountain(
+    {
+      batch,
+      box,
+      cyl,
+      put,
+      orb,
+      plaque,
+      prop,
+      mesh,
+      roof,
+      halo,
+      lantern,
+      beamset,
+      pole,
+      bracket,
+      beam,
+      plant,
+    },
+    scan
+  );
   batch('swim');
   for (let i = 0; i < 10; i++)
     prop(

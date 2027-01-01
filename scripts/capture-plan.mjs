@@ -30,9 +30,27 @@ export function plan(views) {
   return jobs;
 }
 
+export function masks(views) {
+  return plan(views)
+    .filter((j) => !j.night && j.id !== 1)
+    .map((job) => ({
+      ...job,
+      name: 'mask' + job.id + job.name[2] + '.webp',
+      side: 768,
+      camera: { ...job.camera, seasonIndex: 5 },
+    }));
+}
 export function archive(images) {
   const paths = new Map();
   for (const [name, bytes] of images) {
+    if (/^route\/(?:r(?:[7-9]|1\d|2[0-2])[01][0-5]|m(?:7|11|1[6-9]|2[0-2])-[0-5])\.webp$/.test(name)) {
+      paths.set(name, bytes);
+      continue;
+    }
+    if (/^mask[023456][0-5]\.webp$/.test(name)) {
+      paths.set('masks/' + name.slice(4), bytes);
+      continue;
+    }
     if (!/^[0-9][01][0-5]a?\.webp$/.test(name)) throw Error('Invalid panorama entry');
     paths.set('pano/' + name, bytes);
   }

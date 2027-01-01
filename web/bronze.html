@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-Hans">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <title>造像近观 · 云隐寺</title>
+    <meta
+      name="description"
+      content="近观云隐寺七处殿堂的十二尊造像，对照三件克利夫兰艺术博物馆三维藏品。"
+    />
+    <link rel="stylesheet" href="./bronze.css" />
+  </head>
+  <body>
+    <header>
+      <a id="home" href="./?start=hall&amp;look=detail&amp;lang=zh-Hans"
+        ><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg
+        ><span data-en="Main hall">大雄宝殿</span></a
+      >
+      <div class="wordmark">
+        <img alt="" src="./lotus.svg" /><b data-en="Yunyin">云隐寺</b><i></i
+        ><span data-en="Sculptures">造像近观</span>
+      </div>
+      <nav>
+        <button id="lang">EN</button
+        ><button id="references" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" /></svg
+          ><span data-en="Sources">明代图录</span>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section id="space">
+        <div
+          id="frame"
+          tabindex="0"
+          role="group"
+          aria-label="拖动旋转，滚轮或双指缩放。方向键旋转，按 0 复位。"
+        >
+          <canvas></canvas>
+          <div id="loading" role="status">载入造像…</div>
+        </div>
+        <div id="mats" class="pill">
+          <button data-clay="0" aria-pressed="true" data-en="Gilt">贴金</button
+          ><button data-clay="1" aria-pressed="false" data-en="Clay">素胎</button
+          ><button id="rake" aria-pressed="false" title="切换右侧掠光" data-en="Side">侧光</button>
+        </div>
+        <div id="tools" class="pill">
+          <button id="plus" aria-label="放大" title="放大">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14m-7-7v14" /></svg>
+          </button>
+          <button id="reset" aria-label="复位" title="复位">
+            <svg viewBox="0 0 24 24"><path d="M4 9a8.5 8.5 0 1 1 0 6M4 3v6h6" /></svg>
+          </button>
+          <button id="minus" aria-label="缩小" title="缩小">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+          </button>
+        </div>
+        <button id="still" class="pill" hidden aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 20Q3 20 2 10Q10 10 12 20Q14 10 22 10Q21 20 12 20M8 11Q8 7 12 3Q16 7 16 11" />
+          </svg>
+          <span id="stillLabel" data-en="Still">静观</span>
+        </button>
+        <div id="stillBar" hidden>
+          <button id="stillPrev" data-en="Prev">上一尊</button>
+          <button id="stillName" aria-haspopup="dialog"></button>
+          <button id="stillNext" data-en="Next">下一尊</button>
+          <button id="stillCrop" data-en="Full">全身</button>
+        </div>
+        <div id="details" role="group" aria-label="局部近观" hidden>
+          <button data-detail="0"></button><button data-detail="1"></button
+          ><button data-detail="2"></button>
+        </div>
+        <div id="compass">
+          <output id="angle">0°</output
+          ><span id="tip" data-en="Drag to rotate · Pinch or scroll to zoom"
+            >拖动旋转 · 双指或滚轮缩放</span
+          >
+        </div>
+        <div id="views" class="pill">
+          <button data-view="0" aria-pressed="true" data-en="Face">宝相</button
+          ><button data-view="1" data-en="Full">全身</button
+          ><button data-view="2" data-en="Hands">手印</button
+          ><button data-view="3" data-en="Robes">衣纹</button
+          ><button data-view="4" data-en="Low">仰观</button
+          ><button data-view="5" data-en="Eyes">眉眼</button>
+        </div>
+      </section>
+      <aside>
+        <article aria-live="polite">
+          <div id="counter">
+            <span id="num">01</span><span> / 15</span><i></i><span id="era">云隐寺 · 大雄宝殿</span>
+          </div>
+          <h1 id="name">释迦牟尼坐像</h1>
+          <p id="notes"></p>
+          <a id="source" href="./?start=hall&amp;look=detail&amp;lang=zh-Hans"></a>
+        </article>
+        <section class="collection">
+          <div class="legend">
+            <span data-en="Compare works">造像对照</span><i></i><small id="count"></small>
+          </div>
+          <div class="rail">
+            <div id="choices"></div>
+            <button id="allWorks" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 3H10V10H3ZM14 3H21V10H14ZM3 14H10V21H3ZM14 14H21V21H14Z" /></svg
+              ><span data-en="All 15">全部</span>
+            </button>
+          </div>
+        </section>
+      </aside>
+    </main>
+    <dialog id="collection" aria-labelledby="collectionTitle">
+      <div class="dialogHead">
+        <h2 id="collectionTitle" data-en="All sculptures">诸殿造像</h2>
+        <form method="dialog">
+          <button id="closeWorks">
+            <svg viewBox="0 0 24 24"><path d="M6 6L18 18M6 18L18 6" /></svg>
+          </button>
+        </form>
+      </div>
+      <h3 data-en="Yunyin Temple">云隐寺</h3>
+      <div class="tiles" id="localWorks"></div>
+      <h3 data-en="Cleveland Museum of Art">馆藏对照 · 克利夫兰艺术博物馆</h3>
+      <div class="tiles" id="museumWorks"></div>
+    </dialog>
+    <dialog id="catalog" aria-labelledby="catalogTitle">
+      <div class="dialogHead">
+        <h2 id="catalogTitle" data-en="Collection guide">造像图录</h2>
+        <form method="dialog">
+          <button aria-label="关闭">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18" /></svg>
+          </button>
+        </form>
+      </div>
+      <div class="scroll">
+        <a id="compareNew" href="./portraits.html" data-en="Compare sculptures"
+          >主尊与四大天王 · 新旧对照</a
+        >
+        <h3 data-en="Ming bronzes · External viewers">明代铜佛 · 在线近观</h3>
+        <p
+          class="intro"
+          data-en="These are related works. Guoqing’s statue was modelled from photographs. The links open outside this viewer."
+        >
+          以下是对照用的铜佛。云隐主尊依国清寺实拍另行建模。点条目在新页面查看原作。
+        </p>
+        <div id="ming"></div>
+        <h3 data-en="Guoqing and related records">原殿实拍与文献</h3>
+        <div id="field"></div>
+        <h3 data-en="About the sculptures">本页造像</h3>
+        <p
+          data-en="Yunyin interprets the gaze and gilding from photographs, without survey data from Guoqing. The retreat uses a scan from the Minneapolis Institute of Art. The three comparison works are from the Cleveland Museum of Art. These four scans are CC0. Gilt and clay are study finishes. Use the museum links for original materials and condition."
+        >
+          全寺十一尊为原创，造型及旧损为艺术推演，未使用国清寺实测数据。后山禅院不空成就佛采用明尼阿波利斯艺术博物馆公开的扫描网格。另三件对照作品来自克利夫兰艺术博物馆，四件馆藏均以
+          CC0 公开。贴金、素胎均为对照用的模拟材质，原作色泽和保存状态请看馆方原图。
+        </p>
+        <h3 data-en="On view · Museum records">本页展品与取材</h3>
+        <div id="credits"></div>
+        <h3 data-en="Further 3D collections">更多高清三维馆藏</h3>
+        <div id="library"></div>
+        <p
+          data-en="External collections need an internet connection. Availability of their embedded viewers depends on the museum."
+        >
+          外部图录需联网，部分馆藏页需点开 3D 查看器。
+        </p>
+      </div>
+    </dialog>
+    <noscript>请启用 JavaScript 查看三维造像。</noscript>
+    <script type="module" src="./bronze.js"></script>
+  </body>
+</html>
