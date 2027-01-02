@@ -70,12 +70,12 @@ function section(y, face, age, build) {
     return mix(b[axis], c[axis], t * t * (3 - 2 * t)) +
       l * t * (1 - t) * (r * (1 - t) - s * t);
   }
-  const shape = [0, 10 * bell(y + 82, 26) + 3 * bell(y, 84), 7 * bell(y + 53, 49)][face];
+  const shape = [0, 6.4 * bell(y + 74, 36) + 2.5 * bell(y, 84), 5.8 * bell(y + 53, 49)][face];
   // Volume descends towards the jaw and thins at the temples with age.
   // Only vary soft tissue, not the skull or the distance between the eyes.
-  const jaw = 4.8 * bell(y + 84, 24) - 1.5 * bell(y + 38, 19) - 1.8 * bell(y - 18, 24);
-  const cheek = 4.6 * bell(y + 61, 39);
-  return [interpolate(1) + (shape + age * jaw + build * cheek) * soften(-118, -101, y),
+  const jaw = 2.9 * bell(y + 75, 32) - 1.15 * bell(y + 35, 22) - 1.5 * bell(y - 18, 25);
+  const cheek = 3.9 * bell(y + 50, 47);
+  return [interpolate(1) + (shape + age * jaw + build * cheek) * soften(-118, -81, y),
     interpolate(2) + build * 1.7 * bell(y + 85, 22), interpolate(3)];
 }
 function headPoint([w, front, rear], a, y) {
@@ -106,8 +106,8 @@ function sculpt(x, y, z, c, face, skin, age, build) {
   if (age && y > 10) {
     const row = 28 + 0.66 * cos(u * 0.19) - 0.0025 * u * u;
     const line = g(22, row, 24, 1.3) + 0.81 * g(8, row + 9, 30, 1.4);
-    relief -= 0.42 * age * line;
-    tone -= 0.048 * age * line;
+    relief -= 0.55 * age * line;
+    tone -= 0.066 * age * line;
   }
   // Glabella, brow ridge, sockets, and gently lowered almond eyes.
   relief += (masculine ? 6 : 3.7) * g(25, 7, 21, 8) + 2.7 * g(0, 5, 14, 21)

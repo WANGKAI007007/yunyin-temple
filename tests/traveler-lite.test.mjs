@@ -77,4 +77,8 @@ test('Panorama visitor uses a cached, depth-shaded mesh with a grounded shadow',
   drawTraveler(fx, 1280, 640, actor, 1);
   assert.ok(measure().count > night.count);
   assert.equal(paints, 5);
+  drawTraveler(fx, 360, 720, { ...actor, yaw: 0, atAltar: true }, 0);
+  const line = rect.y + 0.92 * rect.height;
+  assert.ok(line > 598 && line < 633);
+  assert.ok(rect.height < 230);
 });

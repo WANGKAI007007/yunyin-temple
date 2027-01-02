@@ -84,7 +84,12 @@ export function drawTraveler(fx, w, h, actor, night) {
   if (!actor || w <= 0 || h <= 0) return;
   const mesh = standingGeometry(actor.appearance);
   const turn = (round((actor.yaw || 0) * stops / (2 * PI)) % stops + stops) % stops;
-  const span = h * 0.34 / height;
+  // The frontal altar cloth extends lower than the ground on the outdoor
+  // plates. Keep the shoes below its fringe and above the navigation strip.
+  const altar = actor.atAltar ? min(1, max(0, 2 * cos(turn * 2 * PI / stops))) : 0;
+  const belowCloth = min(h * 0.862, h - (h < 510 ? 74 : 99));
+  const baseline = h * 0.8 * (1 - altar) + belowCloth * altar;
+  const span = h * (0.34 - 0.08 * altar) / height;
   const size = min(704, max(256, ceil(span / 32) * 64));
   if (!cached || cached.surface.height !== size) {
     const surface = document.createElement('canvas');
@@ -102,5 +107,5 @@ export function drawTraveler(fx, w, h, actor, night) {
   const { surface } = cached;
   const width = span * surface.width / size;
   const center = w * (w < 760 || h < 500 || w <= h ? 0.5 : 0.41);
-  fx.drawImage(surface, center - width * 0.5, h * 0.8 - foot * span, width, span);
+  fx.drawImage(surface, center - width * 0.5, baseline - foot * span, width, span);
 }

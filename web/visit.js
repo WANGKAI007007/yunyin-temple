@@ -963,7 +963,7 @@ export function start(available, settings) {
     if (!third || current === 4 || detail || rites.active || journey.active)
       return { camera: c, actor: null };
     const appearance = getAppearance();
-    if (!live) return { camera: c, actor: { yaw: views[current][3] - c.yaw, appearance } };
+    if (!live) return { camera: c, actor: { yaw: views[current][3] - c.yaw, appearance, atAltar: current === 1 } };
     return follow.update(c, dt, w / h, zoom, appearance, reduce);
   }
   function floaters(time, camera, actor) {
