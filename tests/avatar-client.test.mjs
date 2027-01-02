@@ -56,5 +56,51 @@ test('Avatar views have separate controls, a non-GET form and a profile deep lin
   assert.match(html, /aria-controls="appearance"/);
   assert.deepEqual([...html.matchAll(/data-preview="(.*?)"/g)].map(m => m[1]), ['full','portrait','preview']);
   assert.match(await read('visit.js'), /params.get\('profile'\) === '1'/);
-  assert.match(await read('avatar.js'), /setVisitor\(saved\)/);
+  assert.match(await read('avatar.js'), /setVisitor\(saved \|\| startingLook\)/);
+});
+
+test('Old guest saves and sign-in drafts hydrate without writing back before consent', t => {
+  const old = { face: 1, hair: 2, robe: 2, skin: 3, color: 4, beads: 2 };
+  const current = { ...old, age: 0, build: 1, trim: 0 };
+  assert(sameLook(old, current));
+  assert(!sameLook(old, { ...current, age: 1 }));
+  assert(!sameLook(old, { ...current, build: 0 }));
+  assert(!sameLook(old, { ...current, trim: 2 }));
+  const values = new Map([[guestSlot, JSON.stringify(old)], [fittingSlot, JSON.stringify(old)]]);
+  const store = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
+  globalThis.window = { localStorage: store, sessionStorage: store };
+  t.after(() => delete globalThis.window);
+  for (const [storage, key] of [['localStorage', guestSlot], ['sessionStorage', fittingSlot]]) {
+    assert.deepEqual(getLook(storage, key), current);
+    assert.deepEqual(JSON.parse(values.get(key)), old);
+    assert(putLook(storage, key, old));
+    assert.deepEqual(JSON.parse(values.get(key)), current);
+    const edited = { ...current, age: 2, build: 0, trim: 1 };
+    assert(putLook(storage, key, edited));
+    assert.deepEqual(getLook(storage, key), edited);
+  }
+});
+
+test('An existing account upgrades only on save, and never sends partial or extra fields', async t => {
+  const old = { face: 1, hair: 1, robe: 2, skin: 2, color: 5, beads: 1 };
+  const current = { ...old, age: 0, build: 1, trim: 0 };
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const payload = init.body ? JSON.parse(init.body) : null;
+    requests.push([url, payload]);
+    return Response.json({ user: { username: 'Visitor', avatar: payload?.avatar ?? old } });
+  });
+  const me = await accountCall('me');
+  assert.deepEqual(me.avatar, current);
+  assert.deepEqual(requests, [['/api/me', null]]);
+  await accountCall('avatar', { avatar: old }, 'Visitor');
+  assert.deepEqual(requests[1], ['/api/avatar', { avatar: current }]);
+  const edited = { ...current, age: 2, trim: 2, build: 0 };
+  const user = await accountCall('avatar', { avatar: edited }, 'Visitor');
+  assert.deepEqual(user.avatar, edited);
+  for (const bad of [{ avatar: { ...old, age: 2 } }, { avatar: edited, name: 'x' },
+    { avatar: { ...edited, text: 'x' } }, { avatar: { ...edited, trim: 3 } }]) {
+    await assert.rejects(accountCall('avatar', bad, 'Visitor'), /invalid_avatar/);
+  }
+  assert.equal(requests.length, 3);
 });

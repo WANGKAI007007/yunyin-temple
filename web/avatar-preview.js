@@ -6,7 +6,7 @@ export function createPreview(root, current) {
   const canvas = root.querySelector('#av-canvas');
   const ctx = canvas.getContext('2d');
   const views = root.querySelectorAll('.av-views button');
-  let mode = 'full', angle = 0.32, pointer, frame = 0, started = 0;
+  let mode = 'full', faceZoom = false, angle = 0.32, pointer, frame = 0, started = 0;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stage = canvas.parentElement;
 
@@ -25,7 +25,7 @@ export function createPreview(root, current) {
     }
     ctx.clearRect(0, 0, width, height);
     drawVisitor(ctx, current(), { width, height }, {
-      closeup: mode === 'portrait' ? 'bust' : false,
+      closeup: mode === 'portrait' ? (faceZoom ? true : 'bust') : false,
       angle: bow ? 1.24 : angle, progress,
     });
     if (bow && !reduced) {
@@ -36,7 +36,8 @@ export function createPreview(root, current) {
   function invalidate() {
     if (!frame && root.open) frame = requestAnimationFrame(paint);
   }
-  function setView(next) {
+  function setView(next, zoom = false) {
+    faceZoom = zoom;
     mode = next;
     stage.dataset.mode = mode;
     started = performance.now();
@@ -84,10 +85,12 @@ export function createPreview(root, current) {
     invalidate,
     open() { angle = 0.32; setView('portrait'); },
     change(field) {
-      const next = ['face', 'hair', 'skin'].includes(field) ? 'portrait' : 'full';
+      const zoom = ['face', 'age', 'skin'].includes(field);
+      const next = ['outfit', 'robe', 'color', 'build'].includes(field) ? 'full' : 'portrait';
       if (field === 'hair') angle = 0.95;
-      else if (mode !== next || field === 'face') angle = 0.19;
-      setView(next);
+      else if (field === 'beads' || field === 'trim') angle = 0.42;
+      else if (mode !== next || zoom || field === 'features') angle = 0.19;
+      setView(next, zoom);
     },
     stop() {
       cancelAnimationFrame(frame);

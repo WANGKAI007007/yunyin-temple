@@ -1,4 +1,4 @@
-import { palette, portraitMesh } from './visitor-figure.js';
+import { normalizeAppearance, palette, portraitMesh } from './visitor-figure.js';
 // Original articulated figure for the last ritual step. Units are metres,
 // +Y is up and the altar is in the -Z direction. No WebGL dependency.
 const { sin, cos, sqrt, PI, min, max, abs, exp, hypot } = Math;
@@ -61,6 +61,26 @@ const guest = {
 const piping = [197, 135, 60],
   ivory = [210, 186, 143],
   feet = [57, 48, 42];
+
+// Coordinates follow a strip of woven cloth, so stitching travels with a
+// moving sleeve or a gathering hem. x spans one repeat, y spans the trim.
+function embroidery(trim, phase, y) {
+  const x = 2 * (phase - Math.floor(phase + 0.5));
+  const u = abs(x);
+  const stitch = (d) => 1 - smooth(abs(d), 0.018, 0.125);
+  const piping = 0.54 * stitch(min(y, 1 - y));
+  if (trim === 1) {
+    const scroll = 0.5 + 0.19 * cos(PI * x) + 0.082 * cos(PI * 3 * x);
+    const curl = hypot((u - 0.56) * 0.81, y - 0.42) - 0.169;
+    return max(piping, stitch(y - scroll), stitch(curl) * smooth(u + y, 0.73, 0.96));
+  }
+  // A single pointed bud inside two swept-back outer lotus petals.
+  const bud = stitch(u - 0.266 * sin(PI * (y - 0.16) / 0.72)) * smooth(y, 0.12, 0.27);
+  const leaf = stitch(abs(y - 0.17 - 0.57 * u) - 0.143 * sin(PI * u / 0.82)) *
+    (1 - smooth(u, 0.76, 0.9));
+  return max(piping, bud, leaf);
+}
+
 let buffer;
 function allocate(w, h) {
   return {
@@ -71,10 +91,68 @@ function allocate(w, h) {
     verts: new Float32Array(12 * 4096),
   };
 }
-function scene(buf, pose, night, sitting, view) {
+// Keep one unlit rest mesh. Animation takes place in the WebGL vertex shader,
+// without running the software portrait rasterizer once per walking frame.
+let lastOutfit, restMesh;
+export function standingGeometry(appearance) {
+  const profile = normalizeAppearance(appearance);
+  const key = Object.values(profile).join('/');
+  if (key === lastOutfit) return restMesh;
+  const positions = [], colors = [], normals = [], parts = [], indices = [];
+  function face(i, j, k) {
+    // Sweeps may run either way at a cuff, the ears or the soles.
+    const u = i * 3, v = j * 3, w = k * 3;
+    const ax = positions[v] - positions[u], ay = positions[v + 1] - positions[u + 1];
+    const az = positions[v + 2] - positions[u + 2];
+    const bx = positions[w] - positions[u], by = positions[w + 1] - positions[u + 1];
+    const bz = positions[w + 2] - positions[u + 2];
+    const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx;
+    if (nx * nx + ny * ny + nz * nz < 1e-24) return;
+    const side = n => normals[u + n] + normals[v + n] + normals[w + n];
+    if (nx * side(0) + ny * side(1) + nz * side(2) < 0) indices.push(i, k, j);
+    else indices.push(i, j, k);
+  }
+  const mesh = {
+    point(v, i, nx, ny, nz, part) {
+      positions.push(v[i], max(0, v[i + 1] - 0.083), v[i + 2] - 0.28);
+      const length = hypot(nx, ny, nz);
+      if (length < 1e-9) normals.push(0, 1, 0);
+      else normals.push(nx / length, ny / length, nz / length);
+      const ambient = v[i + 9] / 255;
+      for (let k = 6; k < 9; k++) colors.push(max(0, min(1, v[i + k] * ambient)));
+      parts.push(part);
+    },
+    strip(rows, n) {
+      const start = parts.length - rows * n;
+      for (let j = 1; j < rows; j++) {
+        for (let i = 0; i < n; i++) {
+          const u = start + j * n + i, r = i === n - 1 ? u + 1 - n : u + 1;
+          face(u - n, r - n, u);
+          face(r - n, r, u);
+        }
+      }
+    },
+  };
+  scene(allocate(1, 1), devoteePose(0), false, false, { profile, fast: true }, mesh);
+  restMesh = {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    colors: new Float32Array(colors),
+    parts: new Uint8Array(parts),
+    indices: new Uint32Array(indices),
+  };
+  lastOutfit = key;
+  return restMesh;
+}
+
+function scene(buf, pose, night, sitting, view, walking = null) {
   const profile = view ? view.profile : appearance;
   const cloth = profile ? palette(profile) : guest;
   const { skin, robe, drape, shadow } = cloth;
+  const build = (profile?.build ?? 1) - 1;
+  const age = (profile?.age ?? 0) * 0.5;
+  const thread = profile?.color === 4 ? lerp(shadow, [153, 106, 54], 0.51) : cloth.edge;
+  let part = 0;
   const az = view ? PI + (view.angle || 0) : sitting ? 0.11 : 0.692,
     el = view ? 0.025 : sitting ? 0.24 : 0.407,
     ca = cos(az),
@@ -162,7 +240,8 @@ function scene(buf, pose, night, sitting, view) {
     if (rows * step > v.length) v = buf.verts = new Float32Array(rows * step);
     for (let j = 0; j < rows; j++) {
       const [center, A, B, rx, rz, color, brightness = 1, isWrap = false, at = 0] = rings[j];
-      const t = j / (rows - 1);
+      const t = rings[j][9] ?? j / (rows - 1);
+      const border = rings[j][10];
       for (let i = 0; i < n; i++) {
         const a = (i * TAU) / n,
           ix = j * step + i * 12;
@@ -227,6 +306,11 @@ function scene(buf, pose, night, sitting, view) {
           wr += amplitude * foldWeight * (0.049 + 0.058 * fold) + 0.026 * stripe;
           tint = 0.46 * foldWeight + 0.85 * stripe;
         }
+        if (border) {
+          const amount = embroidery(profile.trim, i * border.repeats / n, border.y);
+          pigment = lerp(pigment, thread, 0.65 * amount);
+          wr += 0.003 * amount;
+        }
         const offset = ix / 2;
         const dx = mesh ? mesh[offset] : rx * cos(a) * (1 + wr),
           dy = mesh ? mesh[offset + 1] : 0,
@@ -276,6 +360,10 @@ function scene(buf, pose, night, sitting, view) {
         nx *= inv;
         ny *= inv;
         nz *= inv;
+        if (walking) {
+          walking.point(v, o, nx, ny, nz, part);
+          continue;
+        }
         if (view) {
           // Warm silkbox and a broad skylight stay fixed as the figure turns.
           const forward = sa * nx + ca * nz, lateral = ca * nx - sa * nz;
@@ -298,6 +386,7 @@ function scene(buf, pose, night, sitting, view) {
         v[o + 8] = (v[o + 8] * light + occ * (7 + 26 * rim + 7 * key)) * (night ? 0.72 : 1);
       }
     }
+    if (walking) return walking.strip(rows, n);
     for (let j = 1; j < rows; j++)
       for (let i = 0; i < n; i++) {
         const u = j * step + i * 12,
@@ -305,6 +394,32 @@ function scene(buf, pose, night, sitting, view) {
         triangle(u - step, r - step, u);
         triangle(r - step, r, u);
       }
+  }
+  // Refine only the narrow woven border. Keep original section parameters
+  // for pleating, otherwise inserting rows would shift all folds above it.
+  function bordered(rings, n, pleat, start, end, repeats) {
+    if (!profile?.trim) return loft(rings, n, pleat);
+    const divisions = Math.ceil((fine ? 12 : 6) / (end - start));
+    const panel = [];
+    for (let j = 0; j < rings.length; j++) {
+      const row = rings[j];
+      row[9] = j / (rings.length - 1);
+      panel.push(row);
+      if (j < start || j > end) continue;
+      row[10] = { y: (j - start) / (end - start), repeats };
+      if (j === end) continue;
+      const next = rings[j + 1];
+      for (let k = 1; k < divisions; k++) {
+        const f = k / divisions;
+        const line = row.slice();
+        for (const a of [0, 1, 2, 5]) line[a] = lerp(row[a], next[a], f);
+        for (const a of [3, 4, 6]) line[a] = mix(row[a] ?? 1, next[a] ?? 1, f);
+        line[9] = (j + f) / (rings.length - 1);
+        line[10] = { y: (j + f - start) / (end - start), repeats };
+        panel.push(line);
+      }
+    }
+    loft(panel, max(n, repeats * (fine ? 22 : 10)), pleat);
   }
   function oval(c, rx, ry, rz, color, axis = up, A = xAxis, B = back, n = 16, light = 1) {
     const rows = [];
@@ -348,6 +463,7 @@ function scene(buf, pose, night, sitting, view) {
     );
   // Pose heights above the bolster.
   for (const p of [ankle, knee, hip, shoulder, neck, head]) p[1] += 0.085;
+  part = 2;
   if (!sitting)
     for (const s of [-1, 1]) {
       const a = vadd(ankle, xAxis, s * 0.096);
@@ -363,24 +479,29 @@ function scene(buf, pose, night, sitting, view) {
           ankleBand(-0.038, 0.046, feet), ankleBand(0.004, 0.043, feet),
           ankleBand(0.011, 0.042, shadow), ankleBand(0.03, 0.04, shadow),
           ankleBand(0.069, 0.046, robe),
+          ...(walking ? [
+            ankleBand(0.096, 0.053, shadow), ankleBand(0.172, 0.061, shadow),
+            ankleBand(0.25, 0.065, shadow), ankleBand(0.365, 0.066, shadow),
+          ] : []),
         ], 18);
       } else oval(vadd(a, up, 0.012 - 0.03 * k), 0.039, 0.095 - 0.027 * k, 0.051, ivory);
     }
   const g = hip[1],
     z = hip[2];
-  const hem = 0.085 + mix(profile ? 0.102 : 0.144, 0.017, k);
+  const hem = 0.085 + mix(walking ? 0.143 : profile ? 0.102 : 0.144, 0.017, k);
   const large = profile?.face === 1;
   const loose = profile?.robe === 1;
   const coat = profile?.robe === 2;
   const fine = view && !view.fast;
   const precision = fine ? 140 : 48;
   const waist = vadd(hip, spine, 0.1);
+  part = 1;
   if (sitting) {
     for (const sign of [-1, 1]) {
       const leg = vadd(hip, xAxis, 0.163 * sign);
-      oval([leg[0], 0.204, -0.093], 0.25, 0.139, 0.241, robe, up, xAxis, back, 28, 0.85);
+      oval([leg[0], 0.204, -0.093], 0.25 + build * 0.011, 0.139, 0.241, robe, up, xAxis, back, 28, 0.85);
     }
-    loft(
+    bordered(
       [
         horizontal(0.083, -0.036, 0.316, 0.245, shadow, 0.76),
         horizontal(0.099, -0.036, 0.376, 0.258, robe, 0.87),
@@ -395,11 +516,11 @@ function scene(buf, pose, night, sitting, view) {
         horizontal(0.327, -0.035, 0.293, 0.222, robe),
         horizontal(0.347, -0.017, 0.218, 0.198, robe, 0.89),
         horizontal(0.364, -0.015, 0.188, 0.172, robe, 0.9),
-        [waist, xAxis, back, 0.157, 0.13, robe, 0.9],
+        [waist, xAxis, back, 0.157 + build * 0.022, 0.13 + build * 0.018, robe, 0.9],
         [waist, xAxis, back, 0.001, 0.001, shadow, 0.4],
       ],
       52,
-      0.059
+      0.059, 1, 4, 12
     );
   } else if (profile) {
     // Overlapping gores taper into the sash. Deep fluting is strongest
@@ -409,8 +530,9 @@ function scene(buf, pose, night, sitting, view) {
     for (let i = 0; i <= rows; i++) {
       const t = i / rows;
       const fullness = (loose ? 1.15 : coat ? 0.93 : 1) * (1 - t) ** 1.51;
-      const rx = (large ? 0.178 : 0.164) + 0.102 * fullness + 0.025 * sin(t * 3) + 0.02 * k;
-      const rz = 0.122 + 0.085 * fullness + (0.22 - 0.20 * t ** 1.8) * k;
+      const rx = (large ? 0.178 : 0.164) + 0.102 * fullness + 0.025 * sin(t * 3) +
+        0.02 * k + build * (0.012 + 0.013 * t);
+      const rz = 0.122 + 0.085 * fullness + (0.22 - 0.20 * t ** 1.8) * k + build * 0.018;
       const center = lerp([0, hem, 0.27 - 0.115 * k], vadd(hip, spine, loose ? 0.162 : 0.148), t);
       center[2] -= 0.043 * sin(PI * t) * k;
       const color = i === 0 ? shadow : i === 1 && !loose ? cloth.edge : robe;
@@ -419,7 +541,7 @@ function scene(buf, pose, night, sitting, view) {
         loose ? false : 'skirt',
       ]);
     }
-    loft(skirt, precision, loose ? 0.072 : 0.069);
+    bordered(skirt, precision, loose ? 0.072 : 0.069, 1, fine ? 4 : 2, 12);
     if (coat) {
       for (const f of [0.52, 0.64, 0.76, 0.88]) {
         const [axis, , normal, , radius] = skirt[Math.round(rows * f)];
@@ -447,12 +569,13 @@ function scene(buf, pose, night, sitting, view) {
       42,
       0.105
     );
+  part = 0;
   const torso = (at, w, d, color, light = 1, roll = 1) => [
     vadd(hip, spine, at),
     xAxis,
     rear(pitch * roll),
-    w,
-    d,
+    w + 0.024 * build * (1 - smooth(at, 0.46, 0.57)),
+    d + 0.018 * build * (1 - smooth(at, 0.4, 0.565)),
     color,
     light,
   ];
@@ -465,18 +588,18 @@ function scene(buf, pose, night, sitting, view) {
       const slope = smooth(at, 0.476, 0.571);
       const w = (large ? 0.177 : 0.16) + 0.031 * chest - 0.121 * slope;
       const d = 0.116 + 0.004 * chest - 0.048 * smooth(at, 0.46, 0.572);
-      const layer = loose ? 0.011 * (1 - slope) : 0;
+      const layer = loose ? 0.011 * (1 - slope) + 0.017 * (1 - smooth(at, 0.16, 0.23)) : 0;
       const shade = 0.85 + 0.12 * chest - 0.23 * smooth(at, 0.522, 0.61);
       tunic.push([...torso(at, w + layer, d + layer, drape, shade, 0.71 + 0.29 * chest), true, at]);
     }
     loft(tunic, precision);
     if (!loose) {
       const belt = (at, color, f) => torso(at, large ? 0.195 : 0.182, 0.139, color, f, 0.67);
-      loft([
+      bordered([
         belt(0.104, shadow, 0.72), belt(0.108, cloth.edge, 0.88), belt(0.112, shadow, 1),
         belt(0.132, shadow, 1.13), belt(0.139, robe, 0.96), belt(0.151, shadow, 1.04),
         belt(0.156, cloth.edge, 0.87), belt(0.162, shadow, 0.79),
-      ], 64, 0.029);
+      ], 64, 0.029, 2, 5, 12);
     }
   } else {
     // The upper fold runs from the left shoulder to the right waist.
@@ -511,7 +634,7 @@ function scene(buf, pose, night, sitting, view) {
   const headUp = pitched(headPitch),
     headBack = rear(headPitch);
   if (profile) {
-    const radius = large ? 0.052 : 0.044;
+    const radius = (large ? 0.052 : 0.044) + 0.004 * build;
     const base = vadd(head, headBack, 0.019);
     const neckRing = (t, r, shade) => [
       lerp(vadd(neck, spine, -0.05), base, t), xAxis, rear(mix(pitch, headPitch, t)),
@@ -524,18 +647,21 @@ function scene(buf, pose, night, sitting, view) {
     ], 48);
     // Folded neck facing cuts across the sternum and rises at the nape.
     const face = rear(pitch + (coat ? 0.03 : loose ? 0.21 : 0.38));
-    const binding = (at, w, d, color, shade) => [
-      vadd(hip, spine, at + (coat ? 0.007 : 0)), xAxis, face,
-      w * (coat ? 0.87 : 1), d, loose && color === cloth.edge ? drape : color, shade,
-    ];
-    loft([
+    const binding = (at, w, d, color, shade) => {
+      const fold = (1 - smooth(at, 0.537, 0.58)) * (coat ? 0.003 : 0.016 + build * 0.003);
+      return [
+        vadd(vadd(hip, spine, at + (coat ? 0.007 : 0)), rear(pitch), -fold), xAxis, face,
+        w * (coat ? 0.87 : 1), d + fold, loose && color === cloth.edge ? drape : color, shade,
+      ];
+    };
+    bordered([
       binding(0.512, 0.083, 0.077, shadow, 0.7), binding(0.537, 0.111, 0.1, robe, 0.82),
       binding(0.548, 0.106, 0.098, drape, 0.95), binding(0.56, 0.095, 0.094, drape, 1),
       binding(0.564, 0.094, 0.093, cloth.edge, 0.98), binding(0.567, 0.093, 0.091, robe, 1),
       binding(0.583, 0.079, 0.083, shadow, 1), binding(0.584, 0.076, 0.079, ivory, 0.95),
       binding(0.59, 0.072, 0.075, ivory, 1), binding(0.592, 0.066, 0.069, ivory, 0.94),
       binding(0.584, 0.034, 0.044, shadow, 0.62),
-    ], 64);
+    ], 64, 0, 1, 4, 8);
   } else {
     oval(neck, 0.065, 0.109, 0.067, skin, headUp, xAxis, headBack, 20, 0.79);
     loft(
@@ -551,7 +677,7 @@ function scene(buf, pose, night, sitting, view) {
     );
   }
   if (profile) {
-    const detail = view?.closeup ? (fine ? 2 : 1) : fine ? 1 : 0;
+    const detail = view?.closeup ? (fine ? 2 : 1) : fine || walking ? 1 : 0;
     for (const { vertices, centers, columns } of portraitMesh(profile, detail, skin)) {
       const rings = centers.map(([x, y, z]) => [
         vadd(vadd(vadd(head, headUp, y), headBack, z), xAxis, x), xAxis, headBack, 1, 1, skin,
@@ -595,20 +721,25 @@ function scene(buf, pose, night, sitting, view) {
       oval(vadd(ear, xAxis, 0.009 * s), 0.007, 0.024, 0.012, [155, 86, 60], headUp, xAxis, headBack, 10);
     }
   }
+  part = 3;
   for (const s of [-1, 1]) {
-    const S = vadd(shoulder, xAxis, s * (profile ? large ? 0.164 : 0.149 : 0.187));
+    const acrossShoulder = (large ? 0.164 : 0.149) + 0.018 * build + (walking ? 0.024 : 0);
+    const S = vadd(shoulder, xAxis, s * (profile ? acrossShoulder : 0.187));
     const reaching = smooth(b, 0, 0.88);
     const lateral = profile ? 0.0137 : 0.019;
-    if (profile) S[1] -= 0.032;
+    if (profile) S[1] -= walking ? 0.051 : 0.041;
     const handsUp = vadd(vadd(shoulder, xAxis, s * lateral), back, profile ? -0.259 : -0.309);
     handsUp[1] -= profile ? 0.157 : 0.023;
-    const wrist = sitting
+    const wrist = walking
+      ? vadd(S, [s * (0.082 + build * 0.008), -0.557, -0.091])
+      : sitting
       ? [s * 0.085, 0.33, -0.281]
       : lerp(handsUp, [s * 0.191, 0.111, -0.498], reaching);
     const direction = norm(sub(wrist, S));
     const distance = min(0.581, hypot(...sub(wrist, S)));
     const through = (0.3 ** 2 - 0.283 ** 2 + distance ** 2) / (2 * distance);
-    const pole = [s * ((profile ? 0.46 : 0.6) - 0.26 * reaching), -1 + 0.59 * reaching, 0.7 * reaching];
+    const pole = walking ? [s * 0.58, 0, 1] :
+      [s * ((profile ? 0.46 : 0.6) - 0.26 * reaching), -1 + 0.59 * reaching, 0.7 * reaching];
     const out = norm(vadd(pole, direction, -dot(direction, pole)));
     const E = vadd(vadd(S, direction, through), out, sqrt(max(0, 0.3 ** 2 - through ** 2)));
     E[1] = max(E[1], 0.153);
@@ -616,9 +747,9 @@ function scene(buf, pose, night, sitting, view) {
       F = norm(sub(wrist, E));
     const side = norm(cross(A, F));
     const mid = norm(vadd(A, F));
-    const width = profile ? loose ? 0.91 : coat ? 0.74 : 0.79 : 1;
+    const width = profile ? (loose ? 0.91 : coat ? 0.74 : 0.79) * (1 + 0.061 * build) : 1;
     const sleeve = (o, u, r, d, c, light = 1, sag = 0) => [
-      vadd(o, up, -sag * (1 - reaching) * (loose ? 1.86 : profile ? 0.91 : 1)),
+      vadd(o, up, -sag * (1 - reaching) * (walking ? 0.18 : loose ? 1.86 : profile ? 0.91 : 1)),
       side,
       norm(cross(side, u)),
       r * (1 - 0.171 * reaching) * width,
@@ -639,11 +770,11 @@ function scene(buf, pose, night, sitting, view) {
         return sleeve(origin, axis, r, r + 0.011, robe, 0.97 - fold * 4, 0.014 + 0.024 * t);
       });
     };
-    loft(
-      [
+    const outerSleeve = [
         ...(profile ? [
-          sleeve(vadd(vadd(S, A, -0.063), xAxis, -0.039 * s), A, 0.026, 0.028, drape, 0.95),
-          sleeve(vadd(vadd(S, A, -0.055), xAxis, -0.021 * s), A, 0.052, 0.06, drape, 0.95),
+          sleeve(vadd(vadd(S, A, -0.075), xAxis, -0.059 * s), A, 0.023, 0.027, drape, 0.95),
+          sleeve(vadd(vadd(S, A, -0.064), xAxis, -0.038 * s), A, 0.046, 0.052, drape, 0.95),
+          sleeve(vadd(vadd(S, A, -0.051), xAxis, -0.018 * s), A, 0.062, 0.066, drape, 0.98),
         ] : [sleeve(vadd(S, A, -0.052), A, 0.026, 0.026, drape)]),
         sleeve(vadd(S, A, -0.034), A, 0.076, 0.072, drape, profile ? 0.96 : 1),
         sleeve(S, A, profile ? 0.095 : 0.101, 0.089, drape),
@@ -665,10 +796,9 @@ function scene(buf, pose, night, sitting, view) {
         sleeve(lerp(E, wrist, 0.79), F, 0.12, 0.122, shadow, 0.95, 0.055),
         sleeve(lerp(E, wrist, 0.81), F, 0.113, 0.119, robe, 0.85, 0.052),
         sleeve(lerp(E, wrist, 0.78), F, 0.054, 0.046, shadow, 0.52),
-      ],
-      profile && fine ? 52 : 22,
-      profile ? 0.041 : 0.086
-    );
+      ];
+    bordered(outerSleeve, profile && fine ? 52 : 22, profile ? 0.041 : 0.086,
+      outerSleeve.length - 6, outerSleeve.length - 4, 6);
     if (profile) {
       const binormal = norm(cross(side, F));
       const cuff = (f, r, color, shade) => [lerp(E, wrist, f), side, binormal, r, r * 0.9, color, shade];
@@ -688,7 +818,8 @@ function scene(buf, pose, night, sitting, view) {
         }
       }
     } else oval(lerp(E, wrist, 0.872), 0.049, 0.061, 0.047, ivory, F, side, norm(cross(side, F)), 12);
-    const fingerAxis = sitting ? norm([-s, -0.12, -0.52]) : pitched(reaching * 1.56);
+    const fingerAxis = walking ? norm([0, -1, -0.11]) :
+      sitting ? norm([-s, -0.12, -0.52]) : pitched(reaching * 1.56);
     const normal = sitting ? up : norm(lerp([s, 0, 0], up, reaching));
     const across = norm(cross(normal, fingerAxis));
     if (profile) {
@@ -696,31 +827,39 @@ function scene(buf, pose, night, sitting, view) {
       // and meet their counterparts when the palms are raised.
       const hand = (axis, spread = 0, outward = 0) =>
         vadd(vadd(vadd(wrist, fingerAxis, axis), across, s * spread), normal, outward);
-      const slice = (axis, w, d, shade) => [hand(axis), normal, across, w, d, skin, shade];
+      const slice = (axis, w, d, shade) => [
+        hand(axis), normal, across, w * (1 - age * 0.07 + build * 0.055), d, skin, shade,
+      ];
       loft([
         slice(-0.022, 0.012, 0.021, 0.77), slice(0.001, 0.018, 0.029, 0.92),
         slice(0.023, 0.019, 0.036, 0.99), slice(0.057, 0.017, 0.039, 0.97),
         slice(0.08, 0.015, 0.037, 0.96), slice(0.094, 0.012, 0.036, 0.93),
         slice(0.1, 0.006, 0.019, 0.84),
       ], view ? 24 : 12);
+      const tip = lerp(skin, [179, 67, 54], 0.082);
       for (let j = 0; j < 4; j++) {
         const length = [0.065, 0.081, 0.088, 0.08][j];
-        const finger = (q, radius, shade) => [
-          hand(0.082 + length * q, (j - 1.5) * (0.0185 - 0.0015 * q), -0.004 - q * 0.003),
-          normal, across, radius, radius * 0.95, skin, shade,
+        const finger = (q, radius, shade, pigment = skin) => [
+          hand(0.082 + length * q, (j - 1.5) * (0.0185 - 0.0015 * q),
+            -0.004 - q * 0.003 - (walking ? (0.03 - 0.005 * j) * q * q : 0)),
+          normal, across, radius * (1 + build * 0.041), radius * 0.94, pigment, shade,
         ];
         loft([
           finger(-0.17, 0.011, 0.87), finger(0.12, 0.0111, 0.99),
-          finger(0.36, 0.0096, 0.98), finger(0.49, 0.0099, 0.92),
-          finger(0.56, 0.0092, 1), finger(0.75, 0.0086, 0.94),
-          finger(0.9, 0.008, 1), finger(0.97, 0.0058, 0.99), finger(1, 0.0001, 0.99),
+          finger(0.33, 0.0096, 0.98), finger(0.44, 0.0099 + 0.0006 * age, 0.96),
+          finger(0.49, 0.0097, 0.92 - age * 0.052), finger(0.56, 0.0092, 1),
+          finger(0.72, 0.0088, 0.94 - age * 0.041), finger(0.79, 0.0084, 0.99, tip),
+          finger(0.9, 0.008, 1, tip), finger(0.97, 0.0058, 0.99, tip), finger(1, 0.0001, 0.99, tip),
         ], view ? 16 : 8);
       }
-      const thumb = (y, z, radius) => [hand(y, z, 0.001), normal, across, radius, radius, skin];
+      const thumb = (y, z, radius, shade = 1) => [
+        hand(y, z, 0.004 - y * 0.071), normal, across, radius, radius * 1.03, skin, shade,
+      ];
       loft([
-        thumb(0.008, 0.023, 0.011), thumb(0.043, 0.036, 0.0143),
-        thumb(0.064, 0.045, 0.0121), thumb(0.09, 0.048, 0.0101),
-        thumb(0.099, 0.046, 0.0091), thumb(0.105, 0.045, 0.0002),
+        thumb(0.008, 0.023, 0.011, 0.91), thumb(0.038, 0.035, 0.0143),
+        thumb(0.057, 0.043, 0.0124), thumb(0.067, 0.046, 0.0121, 0.92 - 0.04 * age),
+        thumb(0.084, 0.046, 0.0101), thumb(0.094, 0.044, 0.0086),
+        thumb(0.099, 0.043, 0.0058), thumb(0.101, 0.042, 0.0002),
       ], view ? 16 : 8);
       continue;
     }

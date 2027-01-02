@@ -1,3 +1,6 @@
+import { follower, hallStops, perspective, walkText } from './follow.js';
+import { getAppearance } from './devotee.js';
+import { drawTraveler } from './traveler-lite.js';
 import { avatarEditor } from './avatar.js';
 import { createSanctuary } from './quiet.js';
 import { projection, loadPano } from './panorama.js';
@@ -50,11 +53,14 @@ export function start(available, settings) {
     real = $('real'),
     guide = $('guide'),
     pad = $('pad');
-  let saved, lastSky;
+  let saved, lastSky, savedView;
   try {
     saved = localStorage.getItem('yunyin-language');
     lastSky = localStorage.getItem('yunyin-sky');
+    savedView = localStorage.getItem('yunyin-perspective');
   } catch {}
+  const follow = follower();
+  let third = perspective(params, savedView);
   let w = innerWidth,
     h = innerHeight,
     locale = chooseLocale(Object.keys(available), settings.defaultLocale, params.get('lang'), saved);
@@ -219,8 +225,36 @@ export function start(available, settings) {
     el.title = tr[i];
     if (ic) el.querySelector('use').setAttribute('href', '#' + ic);
   }
+  const terms = () => walkText[locale] || walkText.en;
+  function walkControls() {
+    const words = terms(), button = $('perspective');
+    $('walk-controls').hidden = current === 4;
+    button.setAttribute('aria-pressed', String(third));
+    button.title = words[4] + ' · C';
+    button.querySelector('span').textContent = words[Number(third)];
+    button.setAttribute('aria-label', words[4] + ' · ' + words[Number(third)]);
+    const hall = $('walk-hall');
+    hall.hidden = reduce || !!auto || active === 1 || !hallStops.includes(active);
+    hall.querySelector('span').textContent = live ? words[2] : words[3];
+    document.body.classList.toggle('following', third && current !== 4);
+  }
+  function toggleView() {
+    if (!ready || lock || observing || current === 4 || quiet.active || rites.active || journey.active) return;
+    third = !third;
+    follow.reset(c);
+    zoom = 1;
+    c.fov = defaultFov;
+    lastPos = '';
+    hideHint();
+    try { localStorage.setItem('yunyin-perspective', third ? 'third' : 'first'); } catch {}
+    walkControls();
+    tip(terms()[Number(third)]);
+  }
+  $('perspective').onclick = toggleView;
+  $('walk-hall').onclick = () => navigate(1, true);
   function setActive(n) {
     active = n;
+    walkControls();
     $('action').hidden = !!auto;
     const indoors = worship.includes(n);
     $('weather').hidden = indoors;
@@ -270,6 +304,8 @@ export function start(available, settings) {
       tr.look +
       '</p><p>' +
       (live ? tr.walk : tr.walkPanorama) +
+      '</p><p>' +
+      terms()[live ? 5 : 6] +
       '</p><p>' +
       skyLabels[8] +
       '</p><p>' +
@@ -445,7 +481,12 @@ export function start(available, settings) {
   }
   $('observe').onclick = () => observe(true);
   function hint() {
-    if (observing) return;
+    if (observing || auto) return;
+    if (third && current !== 4) {
+      hideHint();
+      if (!live) tip(atlasUI.label(16), 2400);
+      return;
+    }
     clearTimeout(hintT);
     $('hint').innerHTML =
       icon(coarse ? 'drag' : 'mouse') +
@@ -474,6 +515,7 @@ export function start(available, settings) {
     if (idx === 1 && params.get('start') === 'altar' && !ready)
       c.fov = defaultFov = w / h < 0.8 ? 75 : 49;
     move = 0;
+    follow.reset(c);
     setActive(idx);
   }
   function resize() {
@@ -491,8 +533,8 @@ export function start(available, settings) {
   }
   on(window, 'resize', resize);
   const projector = projection(pano);
-  function rotateCube() {
-    if (cube) projector(cube, c, true);
+  function rotateCube(camera) {
+    if (cube) projector(cube, camera, true);
   }
   async function fetchCube(index, isNight) {
     const code = codeFor(index, isNight);
@@ -502,7 +544,7 @@ export function start(available, settings) {
     cube = next;
     faceID = next.code;
     pano.hidden = false;
-    projector(cube, c, false);
+    projector(cube, viewFrame(0).camera, false);
   }
   function exitBoot() {
     if (ready) return;
@@ -515,11 +557,12 @@ export function start(available, settings) {
       viewStatue(look);
     else if (params.get('look') === 'detail' && worship.includes(active)) viewStatue();
     else if (params.get('look') === '1') observe(true);
+    else if (!reduce && active === 7 && params.get('to') === 'hall') navigate(1, true);
     else hint();
   }
-  async function go(index, keep = false) {
+  async function go(index, keep = false, touring = false) {
     if (!ready) return;
-    stopWalking();
+    if (!touring) stopWalking();
     const id = ++revision;
     lock = true;
     move = 0;
@@ -541,10 +584,12 @@ export function start(available, settings) {
       if (!keep) locate(index);
       if (live) {
         nightAmount = night ? 1 : 0;
-        live.render(c, now() / 1000, nightAmount, true);
+        const { camera, actor } = viewFrame(0);
+        live.render(camera, now() / 1000, nightAmount, true, actor);
       } else if (next) showCube(next);
       if (index === 4 && !keep && live) tip(tr.aerialHint, 2400);
     } catch {
+      if (touring) stopWalking();
       if (keep) {
         night = !night;
         if (sound) ambient(true, night);
@@ -572,7 +617,7 @@ export function start(available, settings) {
     destination = null;
     move = 0;
     strolling = false;
-    setActive(placeAt(c.x, c.z));
+    setActive(live ? placeAt(c.x, c.z) : current);
   }
   function navigate(index, walking = false) {
     if (lock || !ready || journey.active || rites.active || quiet.active) return;
@@ -582,15 +627,29 @@ export function start(available, settings) {
     keys.clear();
     fingers.clear();
     resetPad();
-    if (!live || !walking || current === 4 || index === 4 || reduce) return go(index);
-    auto = travel(c, index);
+    if (!walking || current === 4 || index === 4 || reduce) return go(index);
+    if (!live) {
+      if (index !== 1 || !hallStops.includes(current) || current === index) return go(index);
+      // The panorama contains renders of fixed stations. Do not synthesize
+      // travel through the spaces between them or advance while a view loads.
+      let elapsed = 0;
+      auto = (dt) => {
+        if (current === index) return true;
+        elapsed += dt;
+        if (elapsed > 2.65) {
+          elapsed = 0;
+          go(hallStops[hallStops.indexOf(current) + 1], false, true);
+        }
+        return false;
+      };
+    } else auto = travel(c, index);
     if (!auto) {
       tip(tr.fail);
       return;
     }
     destination = index;
     setActive(active);
-    tip(atlasUI.label(22));
+    tip(atlasUI.label(live ? 22 : 16));
   }
   async function ritual(onlyBows = false) {
     if (!ready || lock || journey.active || quiet.active) return;
@@ -653,7 +712,8 @@ export function start(available, settings) {
       visitStep(cos(c.yaw - views[current][3]) < -0.3 ? -1 : 1);
       return;
     }
-    const a = Math.atan((((x / w - 0.5) * 2 * w) / h) * Math.tan((c.fov * PI) / 360));
+    const aim = third ? follow.update(c, 0, w / h, zoom, getAppearance(), reduce).camera : c;
+    const a = Math.atan(((x / w * 2 - 1 + aim.shift) * w / h) * Math.tan(aim.fov * PI / 360));
     stepYaw = c.yaw + a;
     move = 2.65;
   }
@@ -779,6 +839,10 @@ export function start(available, settings) {
       if (!e.repeat) observe(!observing);
       return;
     }
+    if (code === 'KeyC' && !e.repeat) {
+      toggleView();
+      return;
+    }
     if (code === 'KeyV' && !e.repeat) {
       if (detail) observe(false);
       else if (!observing) viewStatue();
@@ -821,13 +885,16 @@ export function start(available, settings) {
   function motion(dt, time) {
     if (detail || lock || profile.open || guide.open || atlasUI.opened) return;
     if (auto) {
-      if (auto(dt)) {
+      if (auto(dt, third ? 1.78 : 5.35)) {
         const n = destination;
         destination = null;
         auto = null;
         current = n;
         locate(n);
         tip(atlasUI.name(n));
+      } else if (live) {
+        const next = placeAt(c.x, c.z);
+        if (active !== next) setActive(next);
       }
       return;
     }
@@ -840,7 +907,7 @@ export function start(available, settings) {
       return;
     }
     let a = c.yaw,
-      amt = dt * 3.82;
+      amt = dt * (third ? 1.66 : 3.82);
     if (f || side) move = 0;
     if (move > 0) {
       a = stepYaw;
@@ -892,31 +959,45 @@ export function start(available, settings) {
       i * 1.65,
     ]);
   let lastFx = 0;
-  function floaters(time) {
-    if (time - lastFx < 32) return;
+  function viewFrame(dt) {
+    if (!third || current === 4 || detail || rites.active || journey.active)
+      return { camera: c, actor: null };
+    const appearance = getAppearance();
+    if (!live) {
+      // The fixed first-person hall plate ends at the altar apron on wide
+      // screens. Widen the lens so the figure stands on the floor in front.
+      const atAltar = current === 1;
+      const camera = atAltar ? { ...c, fov: min(102, max(88, defaultFov) * zoom), pitch: c.pitch - 0.055 } : c;
+      return { camera, actor: { yaw: views[current][3] - c.yaw, appearance, atAltar } };
+    }
+    return follow.update(c, dt, w / h, zoom, appearance, reduce);
+  }
+  function floaters(time, camera, actor) {
+    if (time - lastFx < (live || journey.active || rites.active ? 32 : 55)) return;
     lastFx = time;
     fx.clearRect(0, 0, w, h);
     const t = time * 0.001;
     const darkness = live ? nightAmount : Number(night);
+    if (!live && actor) drawTraveler(fx, w, h, actor, darkness);
     if (byView.has(active) || active === 11) {
-      if (active === 11) drawSeason(fx, c, t, season, darkness, reduce, active, !!live);
-      drawHallGifts(fx, c, active, gifts4[ids[active]] || 0, reduce ? 1 : t);
+      if (active === 11) drawSeason(fx, camera, t, season, darkness, reduce, active, !!live);
+      drawHallGifts(fx, camera, active, gifts4[ids[active]] || 0, reduce ? 1 : t);
       if (rites.active) rites.draw(fx, w, h, night, t);
       return;
     }
     if (active !== 1) {
-      drawSeason(fx, c, t, season, darkness, reduce, active, !!live);
+      drawSeason(fx, camera, t, season, darkness, reduce, active, !!live);
       return;
     }
-    altarEffects(fx, c, reduce ? 1 : t, !!live, darkness, coarse);
+    altarEffects(fx, camera, reduce ? 1 : t, !!live, darkness, coarse);
     if (journey.active) journey.drawFigure(fx, w, h, night);
     if (reduce) return;
 
     for (let [a, b, s, r] of dust) {
       if ((w < 700 || journey.active) && r > 57) break;
       let x =
-        ((((a + 0.023 * t * s - 0.18 * c.yaw) % 1) + 1) % 1) * (w + 70) - 35 + 24 * sin(r + t * 0.51);
-      let y = ((((b + -0.022 * t * s + 0.24 * c.pitch) % 1) + 1) % 1) * (h + 50) - 25;
+        ((((a + 0.023 * t * s - 0.18 * camera.yaw) % 1) + 1) % 1) * (w + 70) - 35 + 24 * sin(r + t * 0.51);
+      let y = ((((b + -0.022 * t * s + 0.24 * camera.pitch) % 1) + 1) % 1) * (h + 50) - 25;
 
       fx.save();
       fx.translate(x, y);
@@ -949,16 +1030,13 @@ export function start(available, settings) {
       );
       if (current === 9) c.fov = settle(c.fov, w / h < 0.9 ? 84 : 58);
     } else if (journey.active) journey.tick(c, realDt, !!live);
-    else motion(dt, time);
-    floaters(time);
+    // A fixed-view tour should linger for the same time on a slow phone.
+    else motion(!live && auto ? realDt : dt, time);
+    const { camera, actor } = viewFrame(dt);
+    floaters(time, camera, actor);
     const token = [
-      c.x,
-      c.z,
-      c.y,
-      c.yaw,
-      c.pitch,
-      c.fov,
-      c.shift,
+      camera.x, camera.z, camera.y, camera.yaw, camera.pitch, camera.fov, camera.shift,
+      ...(live && actor ? [actor.phase, actor.stride, actor.yaw, actor.opacity, JSON.stringify(actor.appearance)] : []),
       nightAmount,
       c.seasonIndex,
       ...(live ? c.gifts : c.gifts.map(Math.ceil)),
@@ -968,7 +1046,7 @@ export function start(available, settings) {
     if (live) {
       if (!changed && time - lastFrame < (coarse ? 48 : 34)) return;
       nightAmount = clamp(nightAmount + Math.sign(Number(night) - nightAmount) * dt * 1.1, 0, 1);
-      live.render(c, time * 0.001, nightAmount, changed);
+      live.render(camera, time * 0.001, nightAmount, changed, actor);
       if (changed && time - lastFrame > 70 && time - lastFrame < 330) bad++;
       else bad = max(0, bad - 1);
       if (bad > 14) {
@@ -976,7 +1054,7 @@ export function start(available, settings) {
         bad = 0;
       }
       lastFrame = time;
-    } else if (changed) rotateCube();
+    } else if (changed) rotateCube(camera);
   }
   async function fallback() {
     if (detail) observe(false);
@@ -1072,7 +1150,9 @@ export function start(available, settings) {
       const scene = lib.garden(real, gl, bounce, scan, lightData);
       scene.resize(w, h);
       nightAmount = Number(night);
-      scene.render(c, 0, nightAmount, true);
+      const initial = third && current !== 4
+        ? follow.update(c, 0, w / h, zoom, getAppearance(), reduce) : { camera: c };
+      scene.render(initial.camera, 0, nightAmount, true, initial.actor);
       if (!scene.valid()) throw Error('3D renderer unavailable');
       live = scene;
       locate(current);

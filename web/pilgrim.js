@@ -1,4 +1,4 @@
-import { route, worship, stations, trail, heightAt } from './precinct.js';
+import { route, worship, stations, trail, heightAt, clearLine } from './precinct.js';
 const copy = {
   'zh-Hans': [
     '云桥|大雄宝殿|钟楼|莲池|全寺俯瞰|桥心|殿前|东山门|弥勒殿|雨花殿|鼓楼|隋梅庭院|药师殿|观音殿|藏经阁|后山禅院|前庭|竹径|东廊|天王殿前|药师殿前|观音殿前|经阁前',
@@ -113,10 +113,10 @@ export function atlas({ lang, live, walkEnabled = () => true, select, interrupt 
     [where, words, description] = guides[lang()] || guides.en;
     title.textContent = where[running ? to : active];
     title.title = description[running ? to : active];
-    $('map-caption').textContent = running ? words[18] : words[0];
+    $('map-caption').textContent = running ? where[active] + ' →' : words[0];
     toggle.setAttribute(
       'aria-label',
-      running ? words[18] + ' · ' + where[to] : words[0] + ' · ' + where[active]
+      running ? where[active] + ' · ' + words[18] + ' · ' + where[to] : words[0] + ' · ' + where[active]
     );
     previous.lastElementChild.textContent = words[1];
     next.lastElementChild.textContent = running ? words[5] : words[2];
@@ -185,10 +185,17 @@ export function atlas({ lang, live, walkEnabled = () => true, select, interrupt 
 // camera through a wall. Only the viewpoint shortcut changes location instantly.
 export function travel(c, index) {
   const [x, y, z, yaw, pitch] = stations[index];
-  const path = trail([c.x, c.z], [x, z]);
+  // Enter along the centre of the gate bridge, turn in the courtyard and
+  // pass to the east of the Maitreya altar. The normal solver takes over if
+  // any waypoint becomes obstructed or the visitor starts elsewhere.
+  const gate = [[c.x, c.z], [2, 70], [0.6, 69.4], [0, 68], [0, 60.5],
+    [0.6, 59.5], [2.95, 58.9], [3.4, 58], [3.4, 51.3], [3, 50.2], [0.5, 49], [0, 48], [x, z]];
+  const path = index === 1 && c.x > 7 && Math.abs(c.z - 70) < 1.5 &&
+    gate.slice(1).every((p, i) => clearLine(gate[i], p))
+    ? gate.slice(1) : trail([c.x, c.z], [x, z]);
   if (!path.length) return null;
   let cursor = 0;
-  return function advance(dt) {
+  return function advance(dt, pace = 5.35) {
     const aim = path[cursor];
     const desired = aim ? Math.atan2(aim[0] - c.x, c.z - aim[1]) : yaw;
     const gap = Math.atan2(Math.sin(desired - c.yaw), Math.cos(desired - c.yaw));
@@ -196,7 +203,7 @@ export function travel(c, index) {
     c.pitch += ((aim ? 0.058 : pitch) - c.pitch) * Math.min(1, dt * 5);
     if (aim) {
       const distance = Math.hypot(c.x - aim[0], c.z - aim[1]);
-      const speed = 5.35 * Math.max(0.16, Math.cos(gap));
+      const speed = pace * Math.max(0.16, Math.cos(gap));
       const v = Math.min(1, (dt * speed) / Math.max(0.001, distance));
       c.x += (aim[0] - c.x) * v;
       c.z += (aim[1] - c.z) * v;
