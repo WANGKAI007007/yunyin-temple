@@ -533,8 +533,8 @@ export function start(available, settings) {
   }
   on(window, 'resize', resize);
   const projector = projection(pano);
-  function rotateCube() {
-    if (cube) projector(cube, c, true);
+  function rotateCube(camera) {
+    if (cube) projector(cube, camera, true);
   }
   async function fetchCube(index, isNight) {
     const code = codeFor(index, isNight);
@@ -544,7 +544,7 @@ export function start(available, settings) {
     cube = next;
     faceID = next.code;
     pano.hidden = false;
-    projector(cube, c, false);
+    projector(cube, viewFrame(0).camera, false);
   }
   function exitBoot() {
     if (ready) return;
@@ -963,7 +963,13 @@ export function start(available, settings) {
     if (!third || current === 4 || detail || rites.active || journey.active)
       return { camera: c, actor: null };
     const appearance = getAppearance();
-    if (!live) return { camera: c, actor: { yaw: views[current][3] - c.yaw, appearance, atAltar: current === 1 } };
+    if (!live) {
+      // The fixed first-person hall plate ends at the altar apron on wide
+      // screens. Widen the lens so the figure stands on the floor in front.
+      const atAltar = current === 1;
+      const camera = atAltar ? { ...c, fov: min(102, max(88, defaultFov) * zoom), pitch: c.pitch - 0.055 } : c;
+      return { camera, actor: { yaw: views[current][3] - c.yaw, appearance, atAltar } };
+    }
     return follow.update(c, dt, w / h, zoom, appearance, reduce);
   }
   function floaters(time, camera, actor) {
@@ -1048,7 +1054,7 @@ export function start(available, settings) {
         bad = 0;
       }
       lastFrame = time;
-    } else if (changed) rotateCube();
+    } else if (changed) rotateCube(camera);
   }
   async function fallback() {
     if (detail) observe(false);
