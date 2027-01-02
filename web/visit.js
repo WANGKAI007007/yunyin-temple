@@ -1,3 +1,4 @@
+import { avatarEditor } from './avatar.js';
 import { createSanctuary } from './quiet.js';
 import { projection, loadPano } from './panorama.js';
 import {
@@ -167,6 +168,21 @@ export function start(available, settings) {
       }
     },
   });
+  const profile = avatarEditor({
+    lang: () => locale,
+    beforeOpen() {
+      if (journey.active || rites.active || lock || detail) return false;
+      stopWalking();
+      weather.close();
+      menu(false);
+      keys.clear();
+      fingers.clear();
+      resetPad();
+      hideHint();
+      move = 0;
+      return true;
+    },
+  });
   $('quiet-open').onclick = () => {
     if (lock || journey.active || rites.active) return;
     stopWalking();
@@ -225,6 +241,7 @@ export function start(available, settings) {
   function setLabels() {
     document.documentElement.lang = locale;
     quiet.labels();
+    profile.labels();
     const skyLabels = weather.labels(locale);
     $('drum').title = skyLabels[6];
     $('drum').setAttribute('aria-label', skyLabels[6]);
@@ -738,7 +755,7 @@ export function start(available, settings) {
       if (e.pointerId === grab) resetPad();
     });
   on(window, 'keydown', (e) => {
-    if (rites.active || atlasUI.opened) return;
+    if (profile.open || rites.active || atlasUI.opened) return;
     if (quiet.active) {
       if (e.key === 'Escape') menu(false);
       return;
@@ -802,7 +819,7 @@ export function start(available, settings) {
   let strolling = false,
     clock = 0;
   function motion(dt, time) {
-    if (detail || lock || guide.open || atlasUI.opened) return;
+    if (detail || lock || profile.open || guide.open || atlasUI.opened) return;
     if (auto) {
       if (auto(dt)) {
         const n = destination;
@@ -1088,6 +1105,7 @@ export function start(available, settings) {
     quiet.show();
     setLabels();
     $('boot').hidden = true;
-    quiet.deepLink(params.get('start'));
+    if (params.get('profile') === '1') profile.show();
+    else quiet.deepLink(params.get('start'));
   }
 }

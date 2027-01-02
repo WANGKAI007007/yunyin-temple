@@ -1,3 +1,4 @@
+import { seatedPortrait } from './visitor-model.js';
 import { roomToken, minuteClock, breathPhase } from './practice.js';
 import { strike } from './sound.js';
 
@@ -86,7 +87,11 @@ export function mountSitting({ content, t, labels: l, close, state, shared }) {
   const end = button('q-secondary', t.leave, close);
   const retry = button('sit-retry', l.retry, () => refresh(true));
   const soloMat = el('div', 'sit-cushion');
-  solo.append(soloMat, el('div', 'sit-guest'));
+  // Only our own seat uses the saved appearance. Never send it to the room.
+  const portrait = seatedPortrait();
+  const soloVisitor = el('div', 'sit-guest');
+  if (portrait) soloVisitor.style.backgroundImage = portrait;
+  solo.append(soloMat, soloVisitor);
   floor.append(solo, matGrid);
   scenic.append(sky, title, breathing, floor);
   controls.append(
@@ -196,6 +201,7 @@ export function mountSitting({ content, t, labels: l, close, state, shared }) {
         const mine = assigned === n;
         b.classList.toggle('used', !!p);
         b.classList.toggle('mine', mine);
+        if (portrait) b.querySelector('.sit-guest').style.backgroundImage = mine ? portrait : '';
         b.disabled = !select || !!p || loading || error || checking;
         press(b, select && selected === n);
         const label = t.seat + ' ' + n + (mine ? ' · ' + l.mine : p ? ' · ' + l.taken : '');
@@ -243,6 +249,7 @@ export function mountSitting({ content, t, labels: l, close, state, shared }) {
     error = false;
     loading = false;
     mode = 'select';
+    assigned = 0;
     clearTimeout(poll);
     fallback.value = '';
     copy.textContent = l.copy;
