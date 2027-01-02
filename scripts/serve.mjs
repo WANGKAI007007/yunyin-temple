@@ -1,4 +1,4 @@
-// Local development only. Serve the web/ snapshot and the optional shared sitting room.
+// Serve web/, optional individual profiles and the shared sitting room.
 import { createServer } from 'node:http';
 import { readdir, readFile } from 'node:fs/promises';
 import { isIPv4 } from 'node:net';
@@ -74,11 +74,22 @@ async function serveRoom(req, res, room) {
   res.end(Buffer.from(await response.arrayBuffer()));
 }
 
-export async function makeServer({ lan } = {}) {
+export async function makeServer({ lan, publicOrigin, accountDir, clock } = {}) {
   const address = localAddress(lan);
+  let publicHost;
+  if (publicOrigin) {
+    const url = new URL(publicOrigin);
+    if (lan || url.protocol !== 'https:' || ![url.origin, url.origin + '/'].includes(publicOrigin)) {
+      throw Error('TEMPLE_ORIGIN requires an HTTPS origin and a loopback listener');
+    }
+    publicOrigin = url.origin;
+    publicHost = url.host;
+  }
   const files = await publicFiles();
-  const room = createSittingRoom();
-  return createServer({ requestTimeout: 15_000 }, async (req, res) => {
+  const room = createSittingRoom({ publicOrigin });
+  const { createIdentity } = await import('./identity.mjs');
+  const accounts = createIdentity({ directory: accountDir, publicOrigin, clock });
+  const server = createServer({ requestTimeout: 15_000 }, async (req, res) => {
     const port = req.socket.localPort;
     const suffix = port === 80 ? '' : ':' + port;
     const hosts = [address + suffix];
@@ -87,7 +98,7 @@ export async function makeServer({ lan } = {}) {
       res.writeHead(code);
       res.end();
     };
-    if (!hosts.includes(req.headers.host)) return fail(403);
+    if (publicHost ? req.headers.host !== publicHost : !hosts.includes(req.headers.host)) return fail(403);
     const pathname = req.url.split('?')[0];
     if (pathname === sittingPath) {
       if (!['GET', 'POST'].includes(req.method)) return fail(405);
@@ -99,15 +110,16 @@ export async function makeServer({ lan } = {}) {
         return;
       }
     }
+    if (pathname.startsWith('/api/')) return accounts.handle(req, res);
     if (!['GET', 'HEAD'].includes(req.method)) return fail(405);
     const key = pathname === '/' ? 'index.html' : pathname.slice(1);
     if (!files.has(key)) return fail(404);
     try {
       const raw = await readFile(files.get(key));
-      // Only advertise the room on a host that actually runs it.
+      // A plain static export advertises neither of these services.
       const data =
         key === 'index.html'
-          ? Buffer.from(raw.toString('utf8').replace('<html ', '<html data-sitting-room '))
+          ? Buffer.from(raw.toString('utf8').replace('<html ', '<html data-sitting-room data-identity '))
           : raw;
       res.writeHead(200, {
         'Content-Type': types[extname(key)],
@@ -121,18 +133,20 @@ export async function makeServer({ lan } = {}) {
       fail(404);
     }
   });
+  server.once('close', accounts.close);
+  return server;
 }
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const port = Number(process.env.PORT || 8080);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error('Invalid PORT');
   const lan = process.env.TEMPLE_LAN;
-  const server = await makeServer({ lan });
+  const publicOrigin = process.env.TEMPLE_ORIGIN;
+  const server = await makeServer({ lan, publicOrigin, accountDir: process.env.TEMPLE_ACCOUNT_DIR });
   const address = lan || '127.0.0.1';
   server.on('error', (err) => {
     console.error(err.message);
     process.exitCode = 1;
   });
-  server.listen(port, address, () =>
-    console.log('云隐寺 · Yunyin Temple   http://' + address + ':' + port + '/   Ctrl+C to stop')
-  );
+  const site = publicOrigin || 'http://' + address + ':' + port + '/';
+  server.listen(port, address, () => console.log('云隐寺 · Yunyin Temple   ' + site + '   Ctrl+C to stop'));
 }

@@ -2,7 +2,13 @@
 
 [简体中文](README.md) · [Contributing](CONTRIBUTING.md) · [First tasks](docs/START_HERE.md) · [Releases](docs/MAINTAINERS.md)
 
-**2.0.0-beta.22** opens in the Quiet Hall. Choose **Explore** to cross the stone bridge at the east gate. Turn right into the first court. Five halls lead to a hillside path, a sutra library and a retreat.
+**2.0.0-beta.23** opens in the Quiet Hall. Choose **Explore** to cross the stone bridge at the east gate. Turn right into the first court. Five halls lead to a hillside path, a sutra library and a retreat.
+
+## My avatar · Beta 23
+
+Run `npm start`, open [My avatar](http://127.0.0.1:8080/?profile=1&lang=en) and sign in or create an account. Choose a face, hair, skin tone, robe, color and beads. Drag to rotate, preview a bow and save the look for bowing or sitting. Use the same server and login on your other devices. Guests can save on this device.
+
+[Avatar and deployment guide](docs/AVATAR.md#english) · [Changelog](CHANGELOG.md)
 
 ## Looking up from the hall · Beta 22
 
@@ -158,7 +164,7 @@ Drag to look around, pinch or scroll to zoom, and walk with the joystick, WASD o
 
 Choose **Sit**, **Together**, a free cushion and a duration. Select **Take a seat**. Occupied seats display a seated figure and a progress bar. Visitors follow the same breathing rhythm but choose their own durations. To sit with invited visitors, choose **Create group**, then **Copy invitation**. Anyone who has the link and access to the site can join. If the room fills up, you can sit solo. If the connection drops, sitting continues solo. Walking and offerings remain individual activities. The local demo uses plain HTTP. Keep it off public networks and do not forward the port to the internet.
 
-**Privacy and checkout.** Free access is always available. Checkout runs as a simulation. The site cannot accept money or book a ceremony at a physical temple. Wishes, pen strokes and bead counts stay in page memory and clear on reload. Any PNG you download stays with you. The application stores only your display language in local storage. Selecting shared sitting checks availability. Joining sends a temporary identifier, seat number, duration and action. Others in that room can see the seat number, start time and duration. Group codes are sent to the seat service. Keep invitation links private. Network operators or hosts may keep access logs. Use invented text in tests and remove personal information from issue reports.
+**Privacy and checkout.** Free access is always available. Checkout runs as a simulation. The site cannot accept money or book a ceremony at a physical temple. Wishes, pen strokes and bead counts stay in page memory and clear on reload. Any PNG you download stays with you. The browser can store language, weather and guest appearance settings. Signed-in visitors can save an avatar separately from anonymous sitting sessions. Selecting shared sitting checks availability. Joining sends a temporary identifier, seat number, duration and action. Others in that room can see the seat number, start time and duration. Group codes are sent to the seat service. Keep invitation links private. Network operators or hosts may keep access logs. Use invented text in tests and remove personal information from issue reports.
 
 ## Contribute
 
@@ -177,6 +183,6 @@ npm test
 npm run package
 ```
 
-Serve the contents of `web/` or extract the ZIP from `release/` into a static host. Keep relative paths, credits and license files intact. No account, database or external service is required. The static ZIP excludes the seat service.
+Serve the contents of `web/` or extract the ZIP from `release/` into a static host. Keep relative paths, credits and license files intact. No account, database or external service is required. The static ZIP excludes account and seat services.
 
 The original code, original rendered artwork and example copy are [MIT licensed](LICENSE). The Quiet Hall uses a CC0 museum scan. The Quiet Hall and Cloud Hall backgrounds are AI-generated. See [third-party notices](THIRD_PARTY_NOTICES.md) for Sansa, Kongshan, Three.js, the scan and the bundled font.
