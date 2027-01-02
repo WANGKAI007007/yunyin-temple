@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import { avatarSchema, hostedAvatar } from '../scripts/avatar-d1.mjs';
 
-test('Hosted avatars follow the verified login and accept only the six choices', async t => {
+test('Hosted avatars follow the verified login and accept only complete legacy or current choices', async t => {
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   db.exec(avatarSchema);
@@ -38,6 +38,13 @@ test('Hosted avatars follow the verified login and accept only the six choices',
   avatar.color = 2;
   assert.equal((await save('first', { avatar })).status, 200);
   assert.deepEqual((await get('first')).avatar, avatar);
+  const updated = { ...avatar, age: 1, build: 2, trim: 1 };
+  assert.equal((await save('first', { avatar: updated })).status, 200);
+  for (const malformed of [{ ...avatar, age: 1 }, { ...updated, age: 3 },
+    { ...updated, build: 0.5 }, { ...updated, email: 'x' }]) {
+    assert.equal((await save('first', { avatar: malformed })).status, 400);
+  }
+  assert.deepEqual((await get('first')).avatar, updated);
   assert.deepEqual(await get('second'), b);
   assert.equal(db.prepare('SELECT count(*) AS n FROM visitor_avatars').get().n, 1);
 });

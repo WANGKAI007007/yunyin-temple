@@ -2,7 +2,13 @@
 
 [简体中文](README.md) · [Contributing](CONTRIBUTING.md) · [First tasks](docs/START_HERE.md) · [Releases](docs/MAINTAINERS.md)
 
-**2.0.0-beta.23** opens in the Quiet Hall. Choose **Explore** to cross the stone bridge at the east gate. Turn right into the first court. Five halls lead to a hillside path, a sutra library and a retreat.
+**2.0.0-beta.24** opens in the Quiet Hall. Choose **Explore** to cross the stone bridge at the east gate. Turn right into the first court. Five halls lead to a hillside path, a sutra library and a retreat.
+
+## Follow your avatar · Beta 24
+
+Run `npm start`. Open [My avatar](http://127.0.0.1:8080/?profile=1&lang=en), choose an age appearance, build and robe trim, then save. [Walk from the east gate to the Great Hall](http://127.0.0.1:8080/?start=gate&perspective=third&to=hall&lang=en). Tap the scene to stop. Use the stick or WASD to move, drag to orbit and pinch or scroll to adjust distance. Tap the view control or press C to change perspective.
+
+Free walking uses WebGL 2. Panoramas show the same figure at successive fixed viewpoints. With reduced motion enabled, move manually or jump to a destination on the map.
 
 ## My avatar · Beta 23
 

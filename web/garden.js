@@ -1,3 +1,4 @@
+import { createWalker } from './walker.js';
 import { lightField, leafField, surfaceField, mapWidth, mapHeight } from './surfaces.js';
 import { partition } from './tiles.js';
 import * as T from './three.module.js';
@@ -240,7 +241,8 @@ export function garden(canvas, gl, bounce, scan, lightData) {
     mirror = target(Math.round(main.w * 0.45), Math.round(main.h * 0.45));
     lastReflect = -1000;
   }
-  function render(c, t, night, changed) {
+  let walker;
+  function render(c, t, night, changed, actor = null) {
     cam.fov = c.fov;
     cam.rotation.set(c.pitch, -c.yaw, 0, 'YXZ');
     cam.position.set(c.x, c.y, c.z);
@@ -290,6 +292,10 @@ export function garden(canvas, gl, bounce, scan, lightData) {
       frustum.setFromProjectionMatrix(vp);
       eye.set(c.x, y, c.z);
       draw(u, k);
+      if (actor && c.seasonIndex !== 5) {
+        walker ??= createWalker(G, { program, light, px: 1 / size });
+        walker.draw(vp, actor, night, eye, !!k);
+      }
       // Resolve the more expensive sky only on uncovered pixels. A second
       // pass draws the translucent pond and lamp halos over that background.
       G.useProgram(S.p);

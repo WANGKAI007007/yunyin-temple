@@ -62,7 +62,7 @@ async function start(t, options = {}) {
   return { ...(await listen()), accountDir, listen };
 }
 
-test('Profile rules handle multilingual usernames, password code points and only six preset indices', () => {
+test('Profile rules handle multilingual usernames, password code points and the original six preset indices', () => {
   for (const name of ['明月_23', 'Jōdo', 'น้ำใจ', '구름', 'あさひ', 'visitor-02']) assert(validUsername(name));
   for (const name of ['.', '字', 'x'.repeat(25), ' x ', '#name', 'a b', 'a@b', '\u0301x']) {
     assert(!validUsername(name));
@@ -144,6 +144,18 @@ test('Two devices restore the same avatar after restart while a different accoun
   const expected = { user: { username: credentials.username, avatar } };
   assert.deepEqual(saved.body, expected);
   assert.deepEqual((await call('/api/me', undefined, second.cookie)).body, expected);
+  assert.deepEqual((await call('/api/me', undefined, other.cookie)).body, { user: { username: 'Pine', avatar: null } });
+  // Existing six-choice accounts survive an upgrade, and the current shape
+  // remains readable on another device and after a process restart.
+  const upgraded = { ...avatar, age: 2, build: 0, trim: 2 };
+  const update = await call('/api/avatar', { avatar: upgraded }, second.cookie, account(credentials.username));
+  assert.equal(update.status, 200);
+  expected.user.avatar = upgraded;
+  assert.deepEqual(update.body, expected);
+  assert.deepEqual((await call('/api/me', undefined, first.cookie)).body, expected);
+  for (const malformed of [{ ...avatar, trim: 2 }, { ...upgraded, age: -1 }, { ...upgraded, wish: 'x' }]) {
+    assert.equal((await call('/api/avatar', { avatar: malformed }, first.cookie)).status, 400);
+  }
   assert.deepEqual((await call('/api/me', undefined, other.cookie)).body, { user: { username: 'Pine', avatar: null } });
   const logout = await call('/api/logout', {}, first.cookie, account(credentials.username));
   assert.match(logout.set, /Max-Age=0/);

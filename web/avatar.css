@@ -301,3 +301,51 @@
   .av-views button { padding-inline: 10px; }
   #appearance:is(:lang(en),:lang(th)) .av-picks button { font-size: 12px; }
 }
+
+/* Keep all nine choices reachable without moving the preview or the save controls. */
+.av-sections {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  background: #160f0a70;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 4px;
+  margin-block: 0 8px;
+}
+.av-sections button {
+  flex: 1;
+  gap: 8px;
+  min-height: 38px;
+  font: 17px var(--face);
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ash);
+}
+.av-sections button[aria-selected=true] {
+  border-color: #edcd9040;
+  color: #ffdfac;
+  background: linear-gradient(135deg, #584331, #403127);
+  box-shadow: inset 0 1px #f6dd9f13, 0 2px 6px #0b070533;
+}
+.av-sections svg, .av-trim svg { width: 19px; height: 19px; flex: none; }
+.av-sections svg { stroke-width: 1.4; }
+#av-options { border-top: 0; padding-top: 0; }
+.av-panel { display: flex; flex-direction: column; flex: 1 0 auto; }
+.av-trim button { gap: 6px; }
+.av-trim svg { color: var(--brass); }
+.av-picks { min-width: 0; }
+.av-picks button { min-width: 0; overflow-wrap: anywhere; }
+#appearance:is(:lang(en),:lang(th)) .av-label { font: 14px/1.18 var(--face); }
+#appearance:lang(ja) .av-label { letter-spacing: 0; font-size: 15px; }
+#appearance:lang(ja) .av-picks button { font-size: 13px; }
+@media (max-width: 740px), (max-height: 600px) {
+  .av-sections { margin-bottom: 3px; padding: 3px; }
+  .av-sections button { font-size: 15px; min-height: 33px; }
+  .av-trim button { gap: 3px; }
+  .av-trim svg { width: 17px; height: 17px; }
+  #appearance:is(:lang(en),:lang(th)) .av-label { font-size: 13px; }
+}
+@media (max-width: 740px) and (orientation: landscape), (max-width: 359px) {
+  .av-trim svg { display: none; }
+}

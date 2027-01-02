@@ -392,3 +392,58 @@ html:is([lang='th'],[lang='en']) #study button {
   #studio-link { padding: 0 5px; }
 }
 #study button[hidden] { display:none; } #studio-link { white-space:nowrap; }
+
+#hint:empty, .following #hint { display: none; }
+#walk-controls {
+  position: fixed;
+  top: max(164px, calc(env(safe-area-inset-top) + 132px));
+  left: var(--edge);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+}
+:is(.inside,.praying,.observing,.hall-visiting) #walk-controls {
+  display: none;
+}
+#walk-controls button {
+  width: auto;
+  border-radius: 25px;
+  padding: 0 15px;
+  color: #fff6de;
+  background: #211a13ad;
+  height: 40px;
+  font: 16px var(--serif);
+  gap: 8px;
+}
+#walk-controls #walk-hall {
+  background: linear-gradient(120deg, #71411dea, #4b2716ed);
+  border-color: #ebc386c9;
+  color: #ffebbf;
+}
+#walk-controls svg { width: 21px; height: 21px; }
+#walk-controls button:hover { background-color: #34220e; }
+#walk-controls #perspective[aria-pressed='true'] svg { color: #ffcb75; }
+:is(html[lang='en'],html[lang='th']) #walk-controls button { font-family: inherit; }
+@media (max-aspect-ratio: 1/1), (max-height: 680px) {
+  #walk-controls {
+    top: max(106px, calc(env(safe-area-inset-top) + 87px));
+    right: var(--edge);
+    left: auto;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  #walk-controls button { height: 36px; font-size: 14px; padding: 0 11px; gap: 6px; }
+  #walk-controls svg { width: 18px; height: 18px; }
+  body:not(.inside,.observing) #tip {
+    top: max(193px,calc(env(safe-area-inset-top) + 174px));
+    max-width: 94vw;
+    text-align: center;
+    white-space: normal;
+    width: max-content;
+  }
+}
+@media (max-height: 540px) and (orientation: landscape) {
+  #walk-controls { flex-direction: row; }
+  body:not(.inside,.observing) #tip { top: 55px; max-width: 42vw; }
+}

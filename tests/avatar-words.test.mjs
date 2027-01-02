@@ -35,3 +35,22 @@ test('Every translated avatar choice maps to a renderable, savable preset', () =
     }
   }
 });
+
+test('Only the complete Beta 23 and Beta 24 preset records are accepted', () => {
+  const old = { face: 1, hair: 1, robe: 0, color: 5, skin: 2, beads: 0 };
+  const current = normalizeAppearance(old);
+  assert(validAvatar(old));
+  assert.deepEqual(current, { ...old, age: 0, build: 1, trim: 0 });
+  assert(validAvatar(current));
+  for (const key of Object.keys(current)) {
+    const partial = { ...current };
+    delete partial[key];
+    assert(!validAvatar(partial));
+    assert(!validAvatar({ ...partial, unexpected: 0 }));
+    for (const bad of [-1, false, null, '0', 1.5, NaN, Infinity, avatarWords.en.options[key].length]) {
+      assert(!validAvatar({ ...current, [key]: bad }));
+    }
+  }
+  const size = Object.values(avatarWords.en.options).reduce((total, items) => total * items.length, 1);
+  assert.equal(size, 69984);
+});
